@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>My AI Wrapped</title>
+<style>
+  :root { --bg:#0b0b12; --fg:#fff; --muted:#a3a3b8; --accent:#00e5ff; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font-family:Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif; min-height:100vh; }
+  main { max-width:880px; margin:0 auto; padding:48px 20px 80px; }
+  .badge { display:inline-block; font-size:13px; padding:6px 12px; border-radius:999px; background:rgba(0,229,255,.12); color:var(--accent); }
+  h1 { font-size:clamp(36px,7vw,64px); line-height:1.05; margin:18px 0 10px; font-weight:900; letter-spacing:-.02em; }
+  .lead { color:var(--muted); font-size:18px; margin:0 0 28px; }
+  #drop { border:3px dashed rgba(255,255,255,.3); border-radius:24px; padding:56px 20px; text-align:center; transition:.2s; background:rgba(255,255,255,.03); }
+  #drop.over { border-color:var(--accent); background:rgba(0,229,255,.12); }
+  #drop h2 { margin:0 0 8px; font-size:26px; }
+  #drop p { color:var(--muted); margin:6px 0; }
+  .pick { display:flex; gap:10px; justify-content:center; flex-wrap:wrap; margin-top:20px; }
+  .pick label { cursor:pointer; padding:12px 20px; border-radius:12px; font-weight:700; background:#fff; color:#000; }
+  .pick label.alt { background:transparent; color:#fff; border:2px solid #444; }
+  .pick input { display:none; }
+  #status { margin-top:18px; min-height:24px; color:var(--accent); font-weight:600; }
+  #status.err { color:#ff6b6b; }
+  .help { margin-top:40px; color:var(--muted); font-size:15px; line-height:1.6; }
+  .help b { color:#fff; }
+  /* Story viewer */
+  #viewer { display:none; position:fixed; inset:0; background:#000; z-index:10; flex-direction:column; align-items:center; justify-content:center; }
+  #viewer.on { display:flex; }
+  .bars { display:flex; gap:4px; width:min(420px,92vw); margin-bottom:10px; }
+  .bars span { flex:1; height:4px; border-radius:2px; background:rgba(255,255,255,.25); overflow:hidden; }
+  .bars span i { display:block; height:100%; width:0; background:#fff; }
+  .stage { position:relative; height:min(78vh,calc(92vw * 16 / 9)); aspect-ratio:9/16; }
+  .stage canvas { width:100%; height:100%; border-radius:18px; display:block; }
+  .tap { position:absolute; top:0; bottom:0; width:50%; cursor:pointer; }
+  .tap.l { left:0; } .tap.r { right:0; }
+  .tools { display:flex; gap:10px; margin-top:14px; flex-wrap:wrap; justify-content:center; }
+  .tools button { border:0; padding:11px 18px; border-radius:999px; font-weight:700; cursor:pointer; font-size:14px; }
+  .tools .pri { background:#fff; color:#000; }
+  .tools .sec { background:#222; color:#fff; }
+</style>
+</head>
+<body>
+<main>
+  <span class="badge">🔒 Runs only in your browser. Nothing is uploaded.</span>
+  <h1>Your <span id="yr"></span> with AI,<br>wrapped.</h1>
+  <p class="lead">Drop the export ChatGPT emailed you, as the ZIP or the unzipped folder, and get shareable story cards for this year. Works with the new export that splits chats into <code>conversations-000.json</code>, <code>conversations-001.json</code> and so on.</p>
+
+  <div id="drop">
+    <h2>Drop your export here</h2>
+    <p>The ZIP from ChatGPT's email, or the folder you unzipped it into</p>
+    <div class="pick">
+      <label>Choose ZIP or JSON files<input id="files" type="file" accept=".zip,.json" multiple></label>
+      <label class="alt">Choose export folder<input id="folder" type="file" webkitdirectory multiple></label>
+    </div>
+    <div id="status"></div>
+  </div>
+
+  <div class="help">
+    <b>How to get your export:</b> chatgpt.com → profile → Settings → Data controls → Export data. ChatGPT emails you a ZIP link.<br>
+    <b>Why the old Wrapped sites break:</b> new exports split your chats across many files (100 chats each) and no longer link each message to the next. This page reads every file and rebuilds the links.
+  </div>
+</main>
+
+<div id="viewer">
+  <div class="bars" id="bars"></div>
+  <div class="stage">
+    <canvas id="card" width="1080" height="1920"></canvas>
+    <div class="tap l" id="prev"></div>
+    <div class="tap r" id="next"></div>
+  </div>
+  <div class="tools">
+    <button class="pri" id="dl">Download this card</button>
+    <button class="sec" id="dlall">Download all</button>
+    <button class="sec" id="pause">Pause</button>
+    <button class="sec" id="close">Start over</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+/* ---------------- Reading the export ---------------- */
+const CONV_RE = /(^|\/)conversations(-\d+)?\.json$/i;
+const statusEl = document.getElementById("status");
+function setStatus(msg, err) { statusEl.textContent = msg; statusEl.className = err ? "err" : ""; }
+
+// Minimal ZIP reader (stored + deflate, ZIP64), reads only the entries it needs.
+async function readZip(file, wanted) {
+  const u8 = async (start, len) => new Uint8Array(await file.slice(start, start + len).arrayBuffer());
+  const tailLen = Math.min(file.size, 65557 + 22);
+  const tail = await u8(file.size - tailLen, tailLen);
+  const tv = new DataView(tail.buffer);
+  let e = -1;
+  for (let i = tail.length - 22; i >= 0; i--) if (tv.getUint32(i, true) === 0x06054b50) { e = i; break; }
+  if (e < 0) throw Error("This ZIP file looks damaged.");
+  let cdSize = tv.getUint32(e + 12, true), cdOff = tv.getUint32(e + 16, true);
+  if (cdOff === 0xffffffff || cdSize === 0xffffffff) {
+    const loc = e - 20;
+    if (loc < 0 || tv.getUint32(loc, true) !== 0x07064b50) throw Error("Unsupported ZIP64 file.");
+    const z64off = Number(tv.getBigUint64(loc + 8, true));
+    const z = new DataView((await u8(z64off, 56)).buffer);
+    cdSize = Number(z.getBigUint64(40, true)); cdOff = Number(z.getBigUint64(48, true));
+  }
+  const cd = await u8(cdOff, cdSize), dv = new DataView(cd.buffer), dec = new TextDecoder();
+  const out = [];
+  for (let p = 0; p + 46 <= cd.length && dv.getUint32(p, true) === 0x02014b50;) {
+    const method = dv.getUint16(p + 10, true);
+    let csize = dv.getUint32(p + 20, true), usize = dv.getUint32(p + 24, true);
+    const n = dv.getUint16(p + 28, true), x = dv.getUint16(p + 30, true), c = dv.getUint16(p + 32, true);
+    let off = dv.getUint32(p + 42, true);
+    const name = dec.decode(cd.subarray(p + 46, p + 46 + n));
+    for (let q = p + 46 + n; q < p + 46 + n + x;) {          // ZIP64 extra field
+      const id = dv.getUint16(q, true), sz = dv.getUint16(q + 2, true);
+      if (id === 1) {
+        let r = q + 4;
+        if (usize === 0xffffffff) { usize = Number(dv.getBigUint64(r, true)); r += 8; }
+        if (csize === 0xffffffff) { csize = Number(dv.getBigUint64(r, true)); r += 8; }
+        if (off === 0xffffffff) { off = Number(dv.getBigUint64(r, true)); }
+      }
+      q += 4 + sz;
+    }
+    p += 46 + n + x + c;
+    if (name.startsWith("__MACOSX/") || !wanted(name)) continue;
+    const lh = new DataView((await u8(off, 30)).buffer);
+    const start = off + 30 + lh.getUint16(26, true) + lh.getUint16(28, true);
+    const blob = file.slice(start, start + csize);
+    let text;
+    if (method === 0) text = await blob.text();
+    else if (method === 8) text = await new Response(blob.stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    else throw Error("Unsupported compression in " + name);
+    out.push({ name, text });
+  }
+  return out;
+}
+
+// Same walk as the original site: start at the root node and visit every branch.
+function parseMapping(mapping, models) {
+  const msgs = [], seen = new Set();
+  const root = Object.values(mapping).find(n => !n.parent || !mapping[n.parent]);
+  if (!root) return msgs;
+  // New exports drop the `children` list and keep only `parent`: rebuild the links.
+  const kids = new Map();
+  for (const n of Object.values(mapping)) if (n.parent && mapping[n.parent]) {
+    if (!kids.has(n.parent)) kids.set(n.parent, []);
+    kids.get(n.parent).push(n.id);
+  }
+  const queue = [root];
+  while (queue.length) {
+    const node = queue.shift();
+    if (seen.has(node.id)) continue;
+    seen.add(node.id);
+    const m = node.message;
+    if (m) {
+      const role0 = (m.author && m.author.role || "").toLowerCase();
+      const slug = m.metadata && m.metadata.model_slug;
+      if (role0 === "assistant" && slug) models.set(slug, (models.get(slug) || 0) + 1);
+      if (m.content && m.content.parts && m.content.parts.length) {
+        const text = m.content.parts.filter(p => typeof p === "string").join("\n").trim();
+        if (text) msgs.push({
+          id: m.id, content: text,
+          role: role0 === "user" ? "user" : role0 === "system" ? "system" : "assistant",
+          timestamp: m.create_time || 0, model: role0 === "assistant" ? slug : undefined,
+        });
+      }
+    }
+    for (const c of node.children || kids.get(node.id) || []) if (mapping[c] && !seen.has(c)) queue.push(mapping[c]);
+  }
+  return msgs;
+}
+
+async function collectTexts(files) {
+  const texts = [];
+  for (const f of files) {
+    const path = f.webkitRelativePath || f.relPath || f.name;
+    if (path.includes("__MACOSX/") || f.name.startsWith("._")) continue;
+    if (/\.zip$/i.test(f.name)) {
+      setStatus("Opening " + f.name + "…");
+      for (const e of await readZip(f, n => CONV_RE.test(n))) texts.push(e);
+    } else if (CONV_RE.test(f.name)) {
+      texts.push({ name: path, text: await f.text() });
+    }
+  }
+  return texts;
+}
+
+async function loadExport(files) {
+  const texts = await collectTexts(files);
+  if (!texts.length) throw Error("No conversations*.json found. Drop the export ZIP, the export folder, or the conversations JSON files.");
+  const byId = new Map(), models = new Map();
+  let i = 0;
+  for (const t of texts) {
+    i++;
+    setStatus(`Reading ${t.name.split("/").pop()} (${i}/${texts.length})…`);
+    let arr;
+    try { arr = JSON.parse(t.text); } catch { throw Error(t.name + " is not valid JSON."); }
+    if (!Array.isArray(arr)) throw Error(t.name + " is not a list of conversations.");
+    for (const c of arr) {
+      if (!c || !c.mapping) continue;
+      const id = c.id || c.conversation_id;
+      if (byId.has(id)) continue;                       // the same chat can appear in two files
+      const messages = parseMapping(c.mapping, models);
+      if (messages.length) byId.set(id, {
+        id, title: c.title || "Untitled Conversation", messages,
+        createTime: c.create_time || 0, updateTime: c.update_time || 0,
+      });
+    }
+    await new Promise(r => setTimeout(r));
+  }
+  const conversations = [...byId.values()];
+  if (!conversations.length) throw Error("No conversations found in those files.");
+  return { conversations, models, files: texts.length };
+}
+
+/* ---------------- Analysis (same rules as the original site) ---------------- */
+const STOP = new Set("the be to of and a in that have i it for not on with he as you do at this but his by from they we say her she or an will my one all would there their what so up out if about who get which go me when make can like time no just him know take people into year your good some could them see other than then now look only come its over think also back after use two how our work first well way even new want because any these give day most us is was are been has had were said did having may should am being".split(" "));
+const DAYS = ["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
+const IMAGE_WORDS = ["dall-e","dalle","image","picture","photo","generate image","create image","draw","sketch","illustration","artwork","visual"];
+const VOICE_WORDS = ["voice mode","voice conversation","spoken","audio message","microphone","speech"];
+const STYLES = {"Studio Ghibli":["ghibli","studio ghibli","miyazaki"],"Pixar Style":["pixar","pixar style","3d animation"],"Anime":["anime","manga style","japanese animation"],"Photorealistic":["photorealistic","realistic","photo-realistic","lifelike"],"Watercolor":["watercolor","watercolour","water color"],"Oil Painting":["oil painting","oil paint","impressionist"],"Digital Art":["digital art","digital painting","digital illustration"],"3D Render":["3d render","3d rendering","blender","cinema 4d"],"Sketch":["sketch","pencil drawing","hand drawn"],"Cyberpunk":["cyberpunk","neon","futuristic"],"Fantasy":["fantasy","magical","mystical"]};
+const CATS = {
+ "Programming": "programming|code|coding|python|javascript|typescript|java|c++|debug|debugging|function|api|algorithm|database|sql|mongodb|web development|web dev|software|developer|git|github|version control|react|vue|angular|node|nodejs|express|django|flask|frontend|backend|fullstack|full stack|full-stack|server|framework|library|package|npm|yarn|pip|commit|push|pull request|merge|branch|deploy|deployment|hosting|cloud|aws|azure|gcp|google cloud|docker|kubernetes|devops|ci/cd|jenkins|terminal|command line|cli|bash|shell|script|scripting|automation|testing|unit test|integration test|bug fix|error handling|exception|stack trace|compiler|interpreter|variable|array|object|class|method|inheritance|interface|async|promise|callback|event listener|component|props|state|rest api|graphql|websocket|http|https|json|xml",
+ "Creative": "design|art|creative|image|photo|color|logo|brand|visual|graphic|illustration|drawing|painting|aesthetic|ui|ux|user interface|user experience|wireframe|mockup|prototype|figma|sketch|adobe|photoshop|illustrator|canva|typography|font|layout|composition|palette|gradient|icon|vector|pixel|resolution|canvas|layer|blend|opacity|shadow|ghibli|anime|cartoon|character|portrait|landscape|abstract|minimalist|modern|vintage|retro|style|theme|mood board",
+ "Data": "data|analysis|statistics|chart|graph|excel|sql|analytics|metric|report|dashboard|visualization|dataset|dataframe|pandas|numpy|matplotlib|tableau|powerbi|query|select|join|aggregate|group by|filter|sort|correlation|regression|prediction|forecast|trend|pattern|machine learning|ai model|neural network|deep learning|training|accuracy|precision|recall|f1 score|confusion matrix|cross validation|csv|json|import|export|parse|transform|clean|normalize",
+ "Writing": "write|writing|essay|article|blog|content|story|script|copy|edit|grammar|draft|paragraph|author|novel|chapter|character|plot|narrative|dialogue|copywriting|seo|headline|meta description|keyword|tone|proofread|revise|feedback|critique|publish|post|email|letter|memo|document|proposal|summary|abstract|poem|poetry|verse|rhyme|creative writing|fiction|nonfiction|journalism|news|press release|announcement|newsletter|magazine",
+ "Science": "science|research|study|learn|theory|experiment|physics|chemistry|biology|math|equation|formula|concept|mathematics|calculus|algebra|geometry|trigonometry|statistics|probability|theorem|proof|derivative|integral|function|atom|molecule|element|compound|reaction|catalyst|bond|cell|organism|evolution|genetics|dna|protein|enzyme|force|energy|momentum|velocity|acceleration|gravity|quantum|astronomy|planet|star|universe|galaxy|cosmos|space|education|tutorial|course|lesson|homework|assignment|exam",
+ "Business": "business|marketing|sales|strategy|productivity|management|project|plan|goal|meeting|presentation|email|startup|entrepreneur|founder|investor|funding|revenue|profit|customer|client|stakeholder|partnership|collaboration|team|workflow|process|efficiency|optimization|automation|task|deadline|milestone|deliverable|sprint|agile|scrum|kanban|roi|kpi|metric|target|forecast|budget|finance|accounting|invoice|contract|agreement|negotiation|deal|pitch|proposal|brand|campaign|social media|ad|advertising|promotion|growth",
+ "Gaming": "video game|gaming|gamer|gameplay|playstation|xbox|nintendo|switch|console|pc gaming|mobile game|steam|epic games|rpg|fps|moba|mmo|mmorpg|battle royale|minecraft|fortnite|valorant|league of legends|dota|quest|mission|boss fight|loot|skill tree|level up|twitch|youtube gaming|streamer|streaming|esports|movie|film|cinema|netflix|hulu|disney+|tv show|series|actor|actress|director|screenplay|movie review|music|song|album|artist|band|concert|spotify|apple music|playlist|music genre|lyrics|melody|rhythm|anime|manga|webtoon|comic book|superhero|marvel|dc comics|one piece|naruto|dragon ball|podcast|podcasting|entertainment industry",
+ "General Knowledge": "historical|history|historical event|world war|ancient|medieval|culture|cultural|tradition|customs|geography|country|capital|continent|ocean|mountain|travel|tourism|destination|vacation|trip|journey|language|translation|translate|idiom|pronunciation|recipe|cooking|cuisine|ingredient|dish|restaurant|health|medical|doctor|hospital|medicine|symptoms|fitness|exercise|workout|gym|diet|nutrition|wellness|psychology|mental health|therapy|counseling|philosophy|philosophical|religion|religious|spiritual|politics|political|government|democracy|election|economics|economy|inflation|recession|law|legal|lawyer|court|rights|regulation|encyclopedia|wikipedia|general knowledge|trivia|facts",
+};
+const CAT_WORDS = Object.fromEntries(Object.entries(CATS).map(([k, v]) => [k, v.split("|")]));
+
+const YEAR = new Date().getFullYear();
+function filterYear(data) {
+  const from = new Date(YEAR, 0, 1).getTime() / 1000, to = new Date(YEAR + 1, 0, 1).getTime() / 1000;
+  const conversations = [];
+  for (const c of data.conversations) {
+    const messages = c.messages.filter(m => m.timestamp >= from && m.timestamp < to);
+    if (messages.length) conversations.push({ ...c, messages });
+  }
+  const models = new Map();
+  conversations.forEach(c => c.messages.forEach(m => { if (m.model) models.set(m.model, (models.get(m.model) || 0) + 1); }));
+  return { ...data, conversations, models };
+}
+
+function analyze(data) {
+  const convs = data.conversations;
+  const totalMessages = convs.reduce((s, c) => s + c.messages.length, 0);
+  const ts = convs.flatMap(c => c.messages.map(m => m.timestamp)).filter(t => t > 0);
+  let start = Infinity, end = 0; for (const t of ts) { if (t < start) start = t; if (t > end) end = t; }
+  if (!ts.length) start = end = 0;
+  const user = convs.flatMap(c => c.messages.filter(m => m.role === "user").map(m => ({ ...m, title: c.title })));
+  const daysActive = Math.ceil((end - start) / 86400);
+
+  // top words
+  const wc = new Map();
+  user.forEach(m => m.content.toLowerCase().replace(/[^\w\s]/g, " ").split(/\s+/)
+    .filter(w => w.length > 3 && !STOP.has(w) && !/^\d+$/.test(w)).forEach(w => wc.set(w, (wc.get(w) || 0) + 1)));
+  const words = [...wc.entries()].sort((a, b) => b[1] - a[1]).slice(0, 50).map(([text, value]) => ({ text, value }));
+
+  // day of week / hour / busiest date
+  const dow = Array(7).fill(0), hours = Array(24).fill(0), dates = new Map();
+  let night = 0, withTs = 0;
+  user.forEach(m => {
+    if (m.timestamp > 0) {
+      const d = new Date(m.timestamp * 1000);
+      dow[d.getDay()]++; hours[d.getHours()]++; withTs++;
+      const k = d.toDateString(); const v = dates.get(k); v ? v.count++ : dates.set(k, { date: d, count: 1 });
+      const h = d.getHours(); if (h >= 22 || h < 6) night++;
+    }
+  });
+  const byDay = DAYS.map((day, i) => ({ day, count: dow[i] }));
+  const busiestDay = byDay.reduce((a, b) => (b.count > a.count ? b : a));
+  const busiestHour = hours.map((count, hour) => ({ hour, count })).reduce((a, b) => (b.count > a.count ? b : a));
+  const topDate = dates.size ? [...dates.values()].reduce((a, b) => (b.count > a.count ? b : a)) : null;
+  const nightOwl = user.length ? Math.round((user.filter(m => { if (m.timestamp <= 0) return false; const h = new Date(m.timestamp * 1000).getHours(); return h >= 22 || h < 6; }).length / user.length) * 100) : 0;
+
+  const longestConv = convs.length ? convs.reduce((a, b) => (b.messages.length > a.messages.length ? b : a)) : null;
+  const avgPerChat = convs.length ? Math.round((totalMessages / convs.length) * 10) / 10 : 0;
+  const images = convs.filter(c => { const t = c.title.toLowerCase();
+    return IMAGE_WORDS.some(w => t.includes(w)) || c.messages.slice(0, 3).some(m => IMAGE_WORDS.some(w => m.content.toLowerCase().includes(w))); }).length;
+  const longestMsg = user.length ? user.reduce((a, b) => (b.content.split(/\s+/).length > a.content.split(/\s+/).length ? b : a)) : null;
+  const totalWords = user.reduce((s, m) => s + m.content.split(/\s+/).filter(Boolean).length, 0);
+
+  // voice heuristic
+  let voiceConvs = 0;
+  convs.forEach(c => { let hit = VOICE_WORDS.some(w => c.title.toLowerCase().includes(w));
+    c.messages.forEach(m => { const t = m.content.toLowerCase();
+      if (VOICE_WORDS.some(w => t.includes(w))) hit = true;
+      if (m.role === "user" && m.content.length < 50 && m.content.length > 5 && /^(hey|hi|hello|um|uh|yeah|okay|ok|sure|please|thanks)/i.test(m.content.trim())) hit = true; });
+    if (hit) voiceConvs++; });
+
+  // image styles
+  const styles = new Map();
+  convs.forEach(c => { const t = (c.title + " " + c.messages.slice(0, 5).map(m => m.content).join(" ")).toLowerCase();
+    Object.entries(STYLES).forEach(([k, ws]) => { if (ws.some(w => t.includes(w))) styles.set(k, (styles.get(k) || 0) + 1); }); });
+
+  // curiosity score
+  const uniq = new Set(convs.map(c => c.title.toLowerCase().trim()).filter(t => t && t !== "new chat")).size;
+  const a = Math.min(40, (uniq / convs.length) * 40);
+  const b = daysActive > 0 ? Math.min(30, (daysActive / 365) * 30) : 0;
+  const lens = user.map(m => m.content.length), mean = lens.reduce((s, x) => s + x, 0) / lens.length || 0;
+  const variance = lens.reduce((s, x) => s + (x - mean) ** 2, 0) / lens.length || 0;
+  const curiosity = Math.round(a + b + Math.min(30, (variance / 1e4) * 30));
+  const curiosityLevel = curiosity >= 90 ? "Insatiable Learner 🚀" : curiosity >= 70 ? "Knowledge Seeker 📚" : curiosity >= 50 ? "Curious Mind 🤔" : curiosity >= 30 ? "Casual Explorer 🗺️" : "Focused User 🎯";
+
+  // personality
+  const tags = [];
+  if (nightOwl >= 30) tags.push("Night Owl 🦉"); else if (nightOwl <= 10) tags.push("Early Bird ☀️");
+  const wkend = byDay.filter(d => d.day === "Saturday" || d.day === "Sunday").reduce((s, d) => s + d.count, 0);
+  const wkday = byDay.filter(d => d.day !== "Saturday" && d.day !== "Sunday").reduce((s, d) => s + d.count, 0);
+  if (wkend > 0.5 * wkday) tags.push("Weekend Warrior 💪");
+  if (images > 0.1 * convs.length) tags.push("Creative Mind 🎨");
+  const mx = Math.max(...dow), mn = Math.min(...dow);
+  if (mx > 0 && mn / mx > 0.5) tags.push("Daily AI User 📊");
+  if (!tags.length) tags.push("Steady Learner 📖");
+
+  // interests
+  const cats = new Map(); const matched = new Set();
+  convs.forEach(c => { const t = (c.title + " " + c.messages.slice(0, 3).map(m => m.content).join(" ")).toLowerCase();
+    Object.entries(CAT_WORDS).forEach(([k, ws]) => { if (ws.some(w => t.includes(w))) { cats.set(k, (cats.get(k) || 0) + 1); matched.add(c.id); } }); });
+  if (convs.length - matched.size > 0) cats.set("Miscellaneous", convs.length - matched.size);
+  const interests = [...cats.entries()].map(([category, count]) => ({ category, count })).sort((x, y) => y.count - x.count).slice(0, 5);
+
+  const models = [...data.models.entries()].sort((x, y) => y[1] - x[1]);
+
+  return {
+    prompts: user.length, chats: convs.length, start: new Date(start * 1000), end: new Date(end * 1000), daysActive,
+    words, busiestDay, busiestHour, topDate, nightOwl, longestConv, avgPerChat, images,
+    styles: [...styles.entries()].sort((x, y) => y[1] - x[1]), longestMsg, totalWords, voiceConvs,
+    curiosity, curiosityLevel, tags: tags.slice(0, 3), interests, models, files: data.files,
+  };
+}
+
+/* ---------------- Drawing the cards (1080 × 1920) ---------------- */
+const W = 1080, H = 1920, FONT = 'Inter,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif';
+const fmt = n => Math.round(n).toLocaleString("en-US");
+const fmtDate = d => d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+const hourLabel = h => (h % 12 || 12) + (h < 12 ? " AM" : " PM");
+const prettyModel = s => s === "text-davinci-002-render-sha" ? "GPT-3.5" : s === "bidi-mini" ? "Voice mini"
+  : s.replace(/^gpt-/i, "GPT-").replace(/(\d)-(\d)/g, "$1.$2").replace(/-t-mini$/, " Thinking mini").replace(/-mini$/, " mini").replace(/-thinking$/, " Thinking");
+
+function bg(ctx, a, b) {
+  if (!b) { ctx.fillStyle = a; ctx.fillRect(0, 0, W, H); return; }
+  const g = ctx.createLinearGradient(0, 0, W, H); g.addColorStop(0, a); g.addColorStop(1, b);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+}
+function circle(ctx, x, y, r, c) { ctx.fillStyle = c; ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); }
+function star(ctx, x, y, r, c, rot = 0) {
+  ctx.fillStyle = c; ctx.beginPath();
+  for (let i = 0; i < 10; i++) { const rr = i % 2 ? r * 0.45 : r, a = rot + (i * Math.PI) / 5 - Math.PI / 2; ctx.lineTo(x + rr * Math.cos(a), y + rr * Math.sin(a)); }
+  ctx.closePath(); ctx.fill();
+}
+function text(ctx, s, x, y, size, color = "#fff", weight = 900, align = "center") {
+  ctx.font = `${weight} ${size}px ${FONT}`; ctx.fillStyle = color; ctx.textAlign = align; ctx.textBaseline = "middle";
+  ctx.fillText(s, x, y);
+}
+function fitText(ctx, s, x, y, max, size, color, weight = 900) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  while (ctx.measureText(s).width > max && size > 20) { size -= 4; ctx.font = `${weight} ${size}px ${FONT}`; }
+  text(ctx, s, x, y, size, color, weight);
+}
+function wrap(ctx, s, x, y, max, size, color, weight = 700, lh = 1.3, maxLines = 4) {
+  ctx.font = `${weight} ${size}px ${FONT}`;
+  const words = s.split(/\s+/), lines = []; let cur = "";
+  for (const w of words) { const t = cur ? cur + " " + w : w; if (ctx.measureText(t).width > max && cur) { lines.push(cur); cur = w; } else cur = t; }
+  if (cur) lines.push(cur);
+  if (lines.length > maxLines) { lines.length = maxLines; lines[maxLines - 1] += "…"; }
+  lines.forEach((l, i) => text(ctx, l, x, y + (i - (lines.length - 1) / 2) * size * lh, size, color, weight));
+}
+function rrect(ctx, x, y, w, h, r, fill, stroke) {
+  ctx.beginPath(); ctx.roundRect(x, y, w, h, r);
+  if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 6; ctx.stroke(); }
+}
+function glass(ctx, x, y, w, h) { rrect(ctx, x, y, w, h, 40, "rgba(255,255,255,0.16)", "rgba(255,255,255,0.35)"); }
+function footer(ctx, color = "rgba(255,255,255,.7)") { text(ctx, "my ai wrapped", W / 2, H - 90, 34, color, 700); }
+function heading(ctx, lines, y, color = "#fff", size = 92) { lines.forEach((l, i) => fitText(ctx, l, W / 2, y + i * size * 1.1, W - 140, size, color)); }
+
+function buildCards(s) {
+  const cards = [];
+  const years = String(YEAR);
+
+  cards.push(ctx => { // intro
+    bg(ctx, "#111", "#3a0ca3"); circle(ctx, 920, 260, 220, "#f72585"); circle(ctx, 140, 1650, 260, "#4cc9f0");
+    text(ctx, "YOUR AI", W / 2, 760, 130); text(ctx, "WRAPPED", W / 2, 900, 130, "#00e5ff");
+    text(ctx, years, W / 2, 1080, 150, "#fff", 900);
+    text(ctx, "Tap to start →", W / 2, 1380, 44, "rgba(255,255,255,.9)", 700); footer(ctx);
+  });
+  cards.push(ctx => { // prompts
+    bg(ctx, "#000"); circle(ctx, 1000, 80, 170, "#22ff66"); circle(ctx, 20, 600, 180, "#7b14c9"); circle(ctx, 1040, 1550, 190, "#f5ff57"); circle(ctx, 60, 1880, 210, "#ff9933");
+    text(ctx, "You Sent", W / 2, 740, 110, "#fff", 800); fitText(ctx, fmt(s.prompts), W / 2, 920, W - 120, 260, "#fff"); text(ctx, "PROMPTS", W / 2, 1100, 120, "#fff", 800); footer(ctx);
+  });
+  cards.push(ctx => { // chats
+    bg(ctx, "#00ff6a"); circle(ctx, 210, 420, 40, "#00b84d"); circle(ctx, 880, 1500, 70, "#00c955");
+    text(ctx, "YOU HAD", W / 2, 640, 110, "#000"); fitText(ctx, fmt(s.chats), W / 2, 900, W - 120, 380, "#000"); text(ctx, "CHATS", W / 2, 1210, 170, "#000"); footer(ctx, "rgba(0,0,0,.6)");
+  });
+  cards.push(ctx => { // words
+    bg(ctx, "#4f46e5", "#a855f7"); text(ctx, "✍️", W / 2, 560, 150);
+    heading(ctx, ["TOTAL WORDS", "TYPED"], 780, "#fff", 96); glass(ctx, 90, 980, W - 180, 300); fitText(ctx, fmt(s.totalWords), W / 2, 1130, W - 260, 190, "#fff");
+    text(ctx, `That's about ${fmt(s.totalWords / 250)} pages of thinking 🧠`, W / 2, 1420, 46, "#fff", 600); footer(ctx);
+  });
+  cards.push(ctx => { // busiest day of week
+    bg(ctx, "#6d28d9", "#f472b6"); text(ctx, "🚀", W / 2, 420, 150);
+    heading(ctx, ["BUSIEST DAY", "OF THE WEEK"], 640, "#fff", 96); glass(ctx, 140, 830, W - 280, 220); fitText(ctx, s.busiestDay.day.toUpperCase(), W / 2, 940, W - 340, 110, "#fff");
+    glass(ctx, 300, 1110, W - 600, 160); text(ctx, `${fmt(s.busiestDay.count)} prompts`, W / 2, 1190, 60, "#fff", 800);
+    text(ctx, `You're most active on ${s.busiestDay.day}s! 📈`, W / 2, 1400, 50, "rgba(255,255,255,.92)", 600); footer(ctx);
+  });
+  if (s.topDate) cards.push(ctx => { // most active date
+    bg(ctx, "#00d4ff"); heading(ctx, ["YOUR MOST", "ACTIVE DAY"], 560, "#000", 96);
+    rrect(ctx, 220, 760, W - 440, 190, 36, "#000"); fitText(ctx, DAYS[s.topDate.date.getDay()].toUpperCase(), W / 2, 855, W - 500, 100, "#fff");
+    rrect(ctx, 300, 1010, W - 600, 120, 30, "#06202a"); text(ctx, fmtDate(s.topDate.date), W / 2, 1070, 54, "#fff", 800);
+    text(ctx, fmt(s.topDate.count), W / 2, 1290, 170, "#000"); text(ctx, "PROMPTS", W / 2, 1410, 54, "#000", 800);
+    text(ctx, "You were on fire this day! 🔥", W / 2, 1560, 50, "#06202a", 600); footer(ctx, "rgba(0,0,0,.55)");
+  });
+  cards.push(ctx => { // peak hour
+    bg(ctx, "#ff5e00", "#ffb800"); text(ctx, "⏰", W / 2, 440, 150); heading(ctx, ["YOUR PEAK", "HOUR"], 660, "#fff", 100);
+    glass(ctx, 160, 860, W - 320, 300); fitText(ctx, hourLabel(s.busiestHour.hour), W / 2, 1010, W - 400, 200, "#fff");
+    text(ctx, `${fmt(s.busiestHour.count)} prompts sent at this hour`, W / 2, 1290, 50, "#fff", 700); footer(ctx);
+  });
+  cards.push(ctx => { // night owl
+    bg(ctx, "#1e0a3c", "#4c1d95"); text(ctx, "🦉", W / 2, 420, 160); text(ctx, "NIGHT OWL", W / 2, 640, 100);
+    glass(ctx, 310, 760, W - 620, 360); text(ctx, String(s.nightOwl), W / 2, 910, 200); text(ctx, "/ 100", W / 2, 1050, 54, "rgba(255,255,255,.8)", 700);
+    glass(ctx, 140, 1190, W - 280, 160); text(ctx, `${s.nightOwl}% of your prompts happened`, W / 2, 1245, 40, "#fff", 600); text(ctx, "between 10 PM and 6 AM", W / 2, 1300, 40, "#fff", 600);
+    text(ctx, s.nightOwl >= 30 ? "You thrive in the moonlight! 🌙" : "You're a daytime thinker ☀️", W / 2, 1470, 52, "#fff", 600); footer(ctx);
+  });
+  cards.push(ctx => { // avg per chat
+    bg(ctx, "#e879f9", "#22d3ee"); text(ctx, "💬", W / 2, 440, 150); heading(ctx, ["AVERAGE", "MESSAGES PER", "CHAT"], 640, "#fff", 92);
+    glass(ctx, 200, 1000, W - 400, 300); fitText(ctx, String(s.avgPerChat), W / 2, 1150, W - 480, 200, "#fff");
+    text(ctx, s.avgPerChat >= 10 ? "You love going deep! 🎯" : "Quick and to the point ⚡", W / 2, 1430, 52, "#fff", 600); footer(ctx);
+  });
+  cards.push(ctx => { // top topics
+    bg(ctx, "#ff5500"); circle(ctx, 120, 1580, 34, "rgba(255,255,255,.25)"); circle(ctx, 960, 1820, 140, "#ff8a4c");
+    heading(ctx, ["YOUR", "TOP TOPICS"], 420, "#fff", 120);
+    s.interests.forEach((it, i) => { const y = 700 + i * 190; rrect(ctx, 140, y, W - 280, 150, 75, "rgba(255,255,255,.22)", "rgba(255,255,255,.4)");
+      text(ctx, `#${i + 1}  ${it.category}`, 210, y + 75, 56, "#fff", 800, "left"); text(ctx, fmt(it.count), W - 210, y + 75, 56, "#fff", 800, "right"); });
+    footer(ctx);
+  });
+  if (s.longestConv) cards.push(ctx => { // longest chat
+    bg(ctx, "#0f172a", "#0e7490"); text(ctx, "🧵", W / 2, 460, 150); heading(ctx, ["YOUR LONGEST", "CHAT"], 680, "#fff", 100);
+    glass(ctx, 100, 880, W - 200, 360); wrap(ctx, `“${s.longestConv.title}”`, W / 2, 1060, W - 280, 64, "#fff", 800, 1.25, 4);
+    text(ctx, `${fmt(s.longestConv.messages.length)} messages`, W / 2, 1380, 80, "#67e8f9", 900); footer(ctx);
+  });
+  cards.push(ctx => { // images
+    bg(ctx, "#ff006e", "#8338ec"); text(ctx, "🎨", W / 2, 440, 150); heading(ctx, ["IMAGE & DESIGN", "CHATS"], 660, "#fff", 96);
+    glass(ctx, 200, 860, W - 400, 300); fitText(ctx, fmt(s.images), W / 2, 1010, W - 480, 200, "#fff");
+    if (s.styles.length) { text(ctx, "Favourite style", W / 2, 1290, 44, "rgba(255,255,255,.85)", 600); text(ctx, s.styles[0][0], W / 2, 1370, 70, "#fff", 900); }
+    else text(ctx, "Chats about images, art or visuals", W / 2, 1300, 46, "#fff", 600);
+    footer(ctx);
+  });
+  if (s.models.length) cards.push(ctx => { // models (new export has this)
+    bg(ctx, "#0b0b12", "#1f2937"); text(ctx, "🤖", W / 2, 400, 150); heading(ctx, ["MODELS THAT", "ANSWERED YOU"], 620, "#fff", 96);
+    const total = s.models.reduce((a, m) => a + m[1], 0);
+    s.models.slice(0, 5).forEach(([m, c], i) => { const y = 820 + i * 180, w = Math.max(40, (W - 280) * c / s.models[0][1]);
+      text(ctx, prettyModel(m), 140, y + 30, 54, "#fff", 800, "left"); text(ctx, Math.round((c / total) * 100) + "%", W - 140, y + 30, 54, "#fff", 800, "right");
+      rrect(ctx, 140, y + 80, W - 280, 44, 22, "rgba(255,255,255,.1)"); rrect(ctx, 140, y + 80, w, 44, 22, ["#00e5ff", "#a855f7", "#22ff66", "#ffb800", "#ff5e00"][i]); });
+    footer(ctx);
+  });
+  cards.push(ctx => { // curiosity
+    bg(ctx, "#0ea5e9", "#22c55e"); text(ctx, "🔍", W / 2, 440, 150); heading(ctx, ["CURIOSITY", "SCORE"], 660, "#fff", 104);
+    glass(ctx, 280, 860, W - 560, 320); text(ctx, String(s.curiosity), W / 2, 1000, 200); text(ctx, "/ 100", W / 2, 1120, 50, "rgba(255,255,255,.85)", 700);
+    text(ctx, s.curiosityLevel, W / 2, 1330, 70, "#fff", 900); footer(ctx);
+  });
+  cards.push(ctx => { // words cloud list
+    bg(ctx, "#fde047"); heading(ctx, ["YOUR FAVOURITE", "WORDS"], 360, "#000", 100);
+    s.words.slice(0, 8).forEach((w, i) => { const y = 600 + i * 145; text(ctx, `${i + 1}`, 190, y, 64, "rgba(0,0,0,.35)", 900, "left");
+      fitText(ctx, w.text, W / 2, y, W - 460, 78, "#000"); text(ctx, fmt(w.value), W - 170, y, 48, "rgba(0,0,0,.55)", 800, "right"); });
+    footer(ctx, "rgba(0,0,0,.55)");
+  });
+  cards.push(ctx => { // personality
+    bg(ctx, "#00b4ff"); star(ctx, 900, 220, 90, "#ffeb3b", .3); star(ctx, 170, 380, 110, "#0090d6", .1); star(ctx, 860, 1500, 90, "#7b2ff7", .5); star(ctx, 190, 1650, 210, "#ff5722", .2);
+    heading(ctx, ["YOUR AI", "PERSONALITY"], 520, "#000", 110);
+    s.tags.forEach((t, i) => { const y = 780 + i * 210; rrect(ctx, 170 + (i % 2) * 30, y, W - 370, 160, 40, "#cdf3ff", "#000"); text(ctx, t, W / 2 + (i % 2) * 15, y + 80, 64, "#000", 800); });
+    footer(ctx, "rgba(0,0,0,.6)");
+  });
+  cards.push(ctx => { // summary
+    bg(ctx, "#111", "#3a0ca3"); text(ctx, "MY AI WRAPPED", W / 2, 230, 90, "#00e5ff"); text(ctx, years, W / 2, 330, 54, "#fff", 700);
+    const rows = [["Prompts", fmt(s.prompts)], ["Chats", fmt(s.chats)], ["Words typed", fmt(s.totalWords)], ["Busiest day", s.busiestDay.day], ["Peak hour", hourLabel(s.busiestHour.hour)],
+      ["Top topic", s.interests[0] ? s.interests[0].category : "—"], ["Top model", s.models[0] ? prettyModel(s.models[0][0]) : "—"], ["Curiosity", `${s.curiosity}/100`]];
+    rows.forEach(([k, v], i) => { const y = 480 + i * 150; rrect(ctx, 100, y, W - 200, 120, 30, "rgba(255,255,255,.08)");
+      text(ctx, k, 150, y + 60, 48, "rgba(255,255,255,.75)", 600, "left"); text(ctx, v, W - 150, y + 60, 54, "#fff", 900, "right"); });
+    text(ctx, s.tags.join("  ·  "), W / 2, 1720, 40, "#fff", 700); footer(ctx);
+  });
+  return cards;
+}
+
+/* ---------------- Story viewer ---------------- */
+const canvas = document.getElementById("card"), ctx = canvas.getContext("2d");
+let cards = [], idx = 0, timer = null, paused = false, t0 = 0;
+const DUR = 5000;
+function show(i) {
+  idx = Math.max(0, Math.min(cards.length - 1, i));
+  ctx.clearRect(0, 0, W, H); cards[idx](ctx);
+  document.querySelectorAll("#bars i").forEach((el, j) => { el.style.width = j < idx ? "100%" : "0"; });
+  t0 = performance.now();
+}
+function tick(now) {
+  if (!document.getElementById("viewer").classList.contains("on")) return;
+  if (!paused) {
+    const p = Math.min(1, (now - t0) / DUR);
+    const bar = document.querySelectorAll("#bars i")[idx]; if (bar) bar.style.width = p * 100 + "%";
+    if (p >= 1 && idx < cards.length - 1) show(idx + 1);
+  } else t0 = now - (parseFloat((document.querySelectorAll("#bars i")[idx] || {}).style?.width) || 0) / 100 * DUR;
+  timer = requestAnimationFrame(tick);
+}
+function openViewer(stats) {
+  cards = buildCards(stats);
+  document.getElementById("bars").innerHTML = cards.map(() => "<span><i></i></span>").join("");
+  document.getElementById("viewer").classList.add("on");
+  paused = false; document.getElementById("pause").textContent = "Pause";
+  show(0); cancelAnimationFrame(timer); timer = requestAnimationFrame(tick);
+}
+function download(i) {
+  const c = document.createElement("canvas"); c.width = W; c.height = H; cards[i](c.getContext("2d"));
+  return new Promise(r => c.toBlob(b => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `ai-wrapped-${String(i + 1).padStart(2, "0")}.png`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000); r(); }, "image/png"));
+}
+document.getElementById("prev").onclick = () => show(idx - 1);
+document.getElementById("next").onclick = () => show(idx + 1);
+document.getElementById("dl").onclick = () => download(idx);
+document.getElementById("dlall").onclick = async () => { for (let i = 0; i < cards.length; i++) { await download(i); await new Promise(r => setTimeout(r, 300)); } };
+document.getElementById("pause").onclick = e => { paused = !paused; e.target.textContent = paused ? "Play" : "Pause"; };
+document.getElementById("close").onclick = () => { document.getElementById("viewer").classList.remove("on"); setStatus(""); };
+document.addEventListener("keydown", e => { if (!document.getElementById("viewer").classList.contains("on")) return;
+  if (e.key === "ArrowRight") show(idx + 1); if (e.key === "ArrowLeft") show(idx - 1); if (e.key === "Escape") document.getElementById("close").click(); });
+
+/* ---------------- Input wiring ---------------- */
+let lastData = null;
+async function handleFiles(files) {
+  try {
+    setStatus("Reading your export…");
+    lastData = await loadExport([...files]);
+    run();
+  } catch (e) { console.error(e); setStatus(e.message || String(e), true); }
+}
+function run() {
+  const d = filterYear(lastData);
+  if (!d.conversations.length) { setStatus(`No chats from ${YEAR} in this export.`, true); return; }
+  setStatus(`Analyzed ${fmt(d.conversations.length)} chats from ${YEAR} (read ${lastData.files} file${lastData.files > 1 ? "s" : ""}).`);
+  openViewer(analyze(d));
+}
+window.handleFiles = handleFiles;
+document.getElementById("yr").textContent = YEAR;
+document.getElementById("files").onchange = e => handleFiles(e.target.files);
+document.getElementById("folder").onchange = e => handleFiles(e.target.files);
+
+const drop = document.getElementById("drop");
+drop.addEventListener("dragover", e => { e.preventDefault(); drop.classList.add("over"); });
+drop.addEventListener("dragleave", () => drop.classList.remove("over"));
+drop.addEventListener("drop", async e => {
+  e.preventDefault(); drop.classList.remove("over");
+  const entries = [...e.dataTransfer.items].map(i => i.webkitGetAsEntry && i.webkitGetAsEntry()).filter(Boolean);
+  if (!entries.length) return handleFiles(e.dataTransfer.files);
+  const out = [];
+  async function walk(entry, path) {
+    if (entry.isFile) { const f = await new Promise((res, rej) => entry.file(res, rej)); f.relPath = path + f.name; out.push(f); }
+    else if (entry.isDirectory) {
+      const reader = entry.createReader();
+      let batch; do { batch = await new Promise((res, rej) => reader.readEntries(res, rej)); for (const x of batch) await walk(x, path + entry.name + "/"); } while (batch.length);
+    }
+  }
+  for (const en of entries) await walk(en, "");
+  handleFiles(out);
+});
+</script>
+</body>
+</html>
