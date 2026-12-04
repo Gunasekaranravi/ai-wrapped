@@ -2,7 +2,7 @@
 
 Your year with **Claude** or **ChatGPT** as Spotify Wrapped-style story cards. 🔒 Everything runs in your browser: your chats are never uploaded.
 
-**Live:** https://gunasekaranravi.github.io/ai-wrapped/
+**Live:** https://gunasekaranravi.github.io/ai-wrapped/ (moving to Vercel)
 
 ## How to use
 
@@ -41,3 +41,7 @@ It's a single file with no dependencies. Open `index.html` in a browser, or:
 ```bash
 python3 -m http.server 8765
 ```
+
+## Analytics
+
+When deployed on Vercel, the page loads Vercel Web Analytics to count anonymous page views (no cookies). Nothing from your export is ever sent.
