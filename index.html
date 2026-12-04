@@ -22,8 +22,23 @@
   .pick input { display:none; }
   #status { margin-top:18px; min-height:24px; color:var(--accent); font-weight:600; }
   #status.err { color:#ff6b6b; }
-  .help { margin-top:40px; color:var(--muted); font-size:15px; line-height:1.6; }
-  .help b { color:#fff; }
+  .guide { margin-top:48px; }
+  .guide h2 { font-size:30px; margin:0 0 6px; }
+  .guide .sub { color:var(--muted); margin:0 0 18px; }
+  .tabs { display:inline-flex; background:#1a1a24; padding:4px; border-radius:999px; gap:4px; margin-bottom:18px; }
+  .tabs button { border:0; background:transparent; color:#fff; padding:10px 22px; border-radius:999px; font-weight:800; font-size:15px; cursor:pointer; }
+  .tabs button.on { background:#fff; color:#000; }
+  .tabs button[data-t="claude"].on { background:#d97757; color:#fff; }
+  .panel { display:none; } .panel.on { display:block; }
+  .steps { list-style:none; counter-reset:s; padding:0; margin:0; display:grid; gap:12px; }
+  .steps li { counter-increment:s; position:relative; padding:16px 18px 16px 64px; background:#14141d; border:1px solid #23232f; border-radius:16px; line-height:1.55; color:#d6d6e2; }
+  .steps li::before { content:counter(s); position:absolute; left:16px; top:14px; width:32px; height:32px; border-radius:50%; background:var(--accent); color:#000; font-weight:900; display:grid; place-items:center; }
+  #t-claude .steps li::before { background:#d97757; color:#fff; }
+  .steps b { color:#fff; }
+  .steps a { color:var(--accent); }
+  .note { color:var(--muted); font-size:15px; line-height:1.6; margin:16px 0 0; }
+  .note b { color:#fff; }
+  .howlink { color:var(--accent); font-weight:700; }
   /* Story viewer */
   #viewer { display:none; position:fixed; inset:0; background:#000; z-index:10; flex-direction:column; align-items:center; justify-content:center; }
   #viewer.on { display:flex; }
@@ -49,6 +64,7 @@
   <div id="drop">
     <h2>Drop your export here</h2>
     <p>✓ Claude exports &nbsp;•&nbsp; ✓ ChatGPT exports (including the new split format)</p>
+    <p>Don't have your export yet? <a class="howlink" href="#how">See how to get it ↓</a></p>
     <div class="pick">
       <label>Choose ZIP or JSON files<input id="files" type="file" accept=".zip,.json" multiple></label>
       <label class="alt">Choose export folder<input id="folder" type="file" webkitdirectory multiple></label>
@@ -56,11 +72,39 @@
     <div id="status"></div>
   </div>
 
-  <div class="help">
-    <b>Claude:</b> claude.ai → click your name → Settings → Privacy → Export data. Claude emails you a download link for a ZIP.<br>
-    <b>ChatGPT:</b> chatgpt.com → profile → Settings → Data controls → Export data. ChatGPT emails you a ZIP link.<br>
-    <b>Why the old Wrapped sites break:</b> new exports split your chats across many files (100 chats each) and no longer link each message to the next. This page reads every file and rebuilds the links.
-  </div>
+  <section class="guide" id="how">
+    <h2>How to get your data</h2>
+    <p class="sub">Both apps email you a ZIP. It takes a few minutes for Claude and can take longer for ChatGPT.</p>
+    <div class="tabs" role="tablist">
+      <button role="tab" class="on" data-t="claude">Claude</button>
+      <button role="tab" data-t="chatgpt">ChatGPT</button>
+    </div>
+
+    <div class="panel on" id="t-claude">
+      <ol class="steps">
+        <li><b>Open Claude on the web or the desktop app.</b> You can't export from the Claude iPhone or Android app. Go to <a href="https://claude.ai/settings/data-privacy-controls" target="_blank" rel="noopener">claude.ai/settings/data-privacy-controls</a>, or click your name in the bottom-left corner → <b>Settings</b> → <b>Privacy</b>.</li>
+        <li><b>Click "Export data"</b> and confirm.</li>
+        <li><b>Check your email.</b> Claude sends a download link to your account email shortly after.</li>
+        <li><b>Download within 24 hours</b>, while signed in to Claude. The link expires after 24 hours and may work only once. If it expires, just export again.</li>
+        <li><b>Drop the ZIP on this page.</b> Big accounts can get several ZIPs: select them all at once.</li>
+      </ol>
+      <p class="note"><b>Team or Enterprise plan?</b> If you don't see "Export data", your workspace owner has to turn on "Allow members to export their own data".</p>
+    </div>
+
+    <div class="panel" id="t-chatgpt">
+      <ol class="steps">
+        <li><b>Open ChatGPT</b> on the web, iPhone or Android app.</li>
+        <li>Web and Android: <b>profile menu</b> → <b>Settings</b> → <b>Data controls</b>. iPhone: <b>account settings</b> → <b>Data controls</b>.</li>
+        <li>Under <b>Export data</b>, tap <b>Export</b>, then <b>Confirm export</b>.</li>
+        <li><b>Check your email.</b> ChatGPT sends a "Download data export" link when it's ready. This can take anywhere from minutes to a few days.</li>
+        <li><b>Download within 24 hours</b>, while signed in to the same account.</li>
+        <li><b>Drop the ZIP on this page</b>, or unzip it and pick the folder.</li>
+      </ol>
+      <p class="note"><b>Business, Enterprise or Healthcare workspace?</b> Self-service export isn't available there. Ask your workspace owner.</p>
+    </div>
+
+    <p class="note">🔒 Your export never leaves your device. This page reads it inside your browser, so nothing is uploaded or stored.</p>
+  </section>
 </main>
 
 <div id="viewer">
@@ -571,6 +615,10 @@ function run() {
 }
 window.handleFiles = handleFiles;
 document.getElementById("yr").textContent = YEAR;
+document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+  document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".panel").forEach(p => p.classList.toggle("on", p.id === "t-" + b.dataset.t));
+});
 document.getElementById("files").onchange = e => handleFiles(e.target.files);
 document.getElementById("folder").onchange = e => handleFiles(e.target.files);
 
