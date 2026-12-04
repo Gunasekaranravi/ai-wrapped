@@ -44,11 +44,11 @@
 <main>
   <span class="badge">🔒 Runs only in your browser. Nothing is uploaded.</span>
   <h1>Your <span id="yr"></span> with AI,<br>wrapped.</h1>
-  <p class="lead">Drop the export ChatGPT emailed you, as the ZIP or the unzipped folder, and get shareable story cards for this year. Works with the new export that splits chats into <code>conversations-000.json</code>, <code>conversations-001.json</code> and so on.</p>
+  <p class="lead">Drop your <b>Claude</b> or <b>ChatGPT</b> export, as the ZIP from the email or the unzipped folder, and get shareable story cards for this year. Got both? Drop both and see them together.</p>
 
   <div id="drop">
     <h2>Drop your export here</h2>
-    <p>The ZIP from ChatGPT's email, or the folder you unzipped it into</p>
+    <p>✓ Claude exports &nbsp;•&nbsp; ✓ ChatGPT exports (including the new split format)</p>
     <div class="pick">
       <label>Choose ZIP or JSON files<input id="files" type="file" accept=".zip,.json" multiple></label>
       <label class="alt">Choose export folder<input id="folder" type="file" webkitdirectory multiple></label>
@@ -57,7 +57,8 @@
   </div>
 
   <div class="help">
-    <b>How to get your export:</b> chatgpt.com → profile → Settings → Data controls → Export data. ChatGPT emails you a ZIP link.<br>
+    <b>Claude:</b> claude.ai → click your name → Settings → Privacy → Export data. Claude emails you a download link for a ZIP.<br>
+    <b>ChatGPT:</b> chatgpt.com → profile → Settings → Data controls → Export data. ChatGPT emails you a ZIP link.<br>
     <b>Why the old Wrapped sites break:</b> new exports split your chats across many files (100 chats each) and no longer link each message to the next. This page reads every file and rebuilds the links.
   </div>
 </main>
@@ -183,10 +184,30 @@ async function collectTexts(files) {
   return texts;
 }
 
+// Claude (claude.ai) export: conversations.json is a list of { uuid, name, created_at, chat_messages: [...] }.
+const isoSec = v => { const t = typeof v === "number" ? v : Date.parse(v); return Number.isFinite(t) ? (t > 1e12 ? t / 1000 : t) : 0; };
+function parseClaude(c) {
+  const msgs = [];
+  for (const m of c.chat_messages || []) {
+    let content = "";
+    if (Array.isArray(m.content) && m.content.length)
+      content = m.content.filter(b => b && b.type === "text" && typeof b.text === "string").map(b => b.text).join("\n").trim();
+    if (!content && typeof m.text === "string") content = m.text.trim();
+    if (!content) continue;
+    const first = Array.isArray(m.content) && m.content[0] || {};
+    msgs.push({
+      id: m.uuid, content,
+      role: m.sender === "human" ? "user" : "assistant",
+      timestamp: isoSec(m.created_at || first.start_timestamp),
+    });
+  }
+  return msgs;
+}
+
 async function loadExport(files) {
   const texts = await collectTexts(files);
   if (!texts.length) throw Error("No conversations*.json found. Drop the export ZIP, the export folder, or the conversations JSON files.");
-  const byId = new Map(), models = new Map();
+  const byId = new Map(), models = new Map(), sources = new Set();
   let i = 0;
   for (const t of texts) {
     i++;
@@ -195,20 +216,30 @@ async function loadExport(files) {
     try { arr = JSON.parse(t.text); } catch { throw Error(t.name + " is not valid JSON."); }
     if (!Array.isArray(arr)) throw Error(t.name + " is not a list of conversations.");
     for (const c of arr) {
-      if (!c || !c.mapping) continue;
-      const id = c.id || c.conversation_id;
-      if (byId.has(id)) continue;                       // the same chat can appear in two files
-      const messages = parseMapping(c.mapping, models);
-      if (messages.length) byId.set(id, {
-        id, title: c.title || "Untitled Conversation", messages,
-        createTime: c.create_time || 0, updateTime: c.update_time || 0,
-      });
+      if (!c) continue;
+      if (c.mapping) {                                   // ChatGPT
+        const id = c.id || c.conversation_id;
+        if (byId.has(id)) continue;                     // the same chat can appear in two files
+        const messages = parseMapping(c.mapping, models);
+        if (messages.length) { sources.add("ChatGPT"); byId.set(id, {
+          id, title: c.title || "Untitled Conversation", messages,
+          createTime: c.create_time || 0, updateTime: c.update_time || 0,
+        }); }
+      } else if (Array.isArray(c.chat_messages)) {       // Claude
+        const id = "claude:" + (c.uuid || c.id);
+        if (byId.has(id)) continue;
+        const messages = parseClaude(c);
+        if (messages.length) { sources.add("Claude"); byId.set(id, {
+          id, title: c.name || "Untitled Conversation", messages,
+          createTime: isoSec(c.created_at), updateTime: isoSec(c.updated_at),
+        }); }
+      }
     }
     await new Promise(r => setTimeout(r));
   }
   const conversations = [...byId.values()];
-  if (!conversations.length) throw Error("No conversations found in those files.");
-  return { conversations, models, files: texts.length };
+  if (!conversations.length) throw Error("No ChatGPT or Claude conversations found in those files.");
+  return { conversations, models, files: texts.length, sources: [...sources] };
 }
 
 /* ---------------- Analysis (same rules as the original site) ---------------- */
@@ -327,7 +358,7 @@ function analyze(data) {
     prompts: user.length, chats: convs.length, start: new Date(start * 1000), end: new Date(end * 1000), daysActive,
     words, busiestDay, busiestHour, topDate, nightOwl, longestConv, avgPerChat, images,
     styles: [...styles.entries()].sort((x, y) => y[1] - x[1]), longestMsg, totalWords, voiceConvs,
-    curiosity, curiosityLevel, tags: tags.slice(0, 3), interests, models, files: data.files,
+    curiosity, curiosityLevel, tags: tags.slice(0, 3), interests, models, files: data.files, sources: data.sources,
   };
 }
 
@@ -384,6 +415,7 @@ function buildCards(s) {
     bg(ctx, "#111", "#3a0ca3"); circle(ctx, 920, 260, 220, "#f72585"); circle(ctx, 140, 1650, 260, "#4cc9f0");
     text(ctx, "YOUR AI", W / 2, 760, 130); text(ctx, "WRAPPED", W / 2, 900, 130, "#00e5ff");
     text(ctx, years, W / 2, 1080, 150, "#fff", 900);
+    text(ctx, "on " + s.sources.join(" + "), W / 2, 1220, 56, "rgba(255,255,255,.85)", 700);
     text(ctx, "Tap to start →", W / 2, 1380, 44, "rgba(255,255,255,.9)", 700); footer(ctx);
   });
   cards.push(ctx => { // prompts
@@ -475,7 +507,7 @@ function buildCards(s) {
   cards.push(ctx => { // summary
     bg(ctx, "#111", "#3a0ca3"); text(ctx, "MY AI WRAPPED", W / 2, 230, 90, "#00e5ff"); text(ctx, years, W / 2, 330, 54, "#fff", 700);
     const rows = [["Prompts", fmt(s.prompts)], ["Chats", fmt(s.chats)], ["Words typed", fmt(s.totalWords)], ["Busiest day", s.busiestDay.day], ["Peak hour", hourLabel(s.busiestHour.hour)],
-      ["Top topic", s.interests[0] ? s.interests[0].category : "—"], ["Top model", s.models[0] ? prettyModel(s.models[0][0]) : "—"], ["Curiosity", `${s.curiosity}/100`]];
+      ["Top topic", s.interests[0] ? s.interests[0].category : "—"], s.models[0] ? ["Top model", prettyModel(s.models[0][0])] : ["Assistant", s.sources.join(" + ")], ["Curiosity", `${s.curiosity}/100`]];
     rows.forEach(([k, v], i) => { const y = 480 + i * 150; rrect(ctx, 100, y, W - 200, 120, 30, "rgba(255,255,255,.08)");
       text(ctx, k, 150, y + 60, 48, "rgba(255,255,255,.75)", 600, "left"); text(ctx, v, W - 150, y + 60, 54, "#fff", 900, "right"); });
     text(ctx, s.tags.join("  ·  "), W / 2, 1720, 40, "#fff", 700); footer(ctx);

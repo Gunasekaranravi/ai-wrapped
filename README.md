@@ -1,16 +1,23 @@
 # AI Wrapped
 
-Your year with ChatGPT as Spotify Wrapped-style story cards. 🔒 Everything runs in your browser: your chats are never uploaded.
+Your year with **Claude** or **ChatGPT** as Spotify Wrapped-style story cards. 🔒 Everything runs in your browser: your chats are never uploaded.
 
 **Live:** https://gunasekaranravi.github.io/ai-wrapped/
 
 ## How to use
 
-1. On chatgpt.com: profile → **Settings → Data controls → Export data**. ChatGPT emails you a ZIP link.
-2. Open the page and drop in the **ZIP**, or pick the **folder** you unzipped it into.
+1. Get your export (both arrive by email as a ZIP):
+   - **Claude:** claude.ai → your name → **Settings → Privacy → Export data**
+   - **ChatGPT:** chatgpt.com → profile → **Settings → Data controls → Export data**
+2. Open the page and drop in the **ZIP**, or pick the **folder** you unzipped it into. Use both? Drop both ZIPs together.
 3. Tap through your cards and download them as 1080×1920 PNGs.
 
 Only the current calendar year is counted (in 2026 you see 2026, in 2027 you see 2027).
+
+## Supported exports
+
+- **Claude:** `conversations.json` with `chat_messages` (sender `human` / `assistant`, ISO timestamps).
+- **ChatGPT:** old single `conversations.json` and the new split export described below.
 
 ## Why this exists
 
@@ -23,7 +30,7 @@ So those tools see nothing. This page reads every `conversations-*.json` file (s
 
 ## Cards
 
-Prompts sent · chats · words typed · busiest weekday · most active date · peak hour · night owl score · messages per chat · top topics · longest chat · image & design chats · models that answered you · curiosity score · favourite words · AI personality · summary.
+Prompts sent · chats · words typed · busiest weekday · most active date · peak hour · night owl score · messages per chat · top topics · longest chat · image & design chats · models that answered you (ChatGPT only; Claude exports don't include the model) · curiosity score · favourite words · AI personality · summary.
 
 Topics, image chats and personality are keyword-based guesses, not exact counts.
 
