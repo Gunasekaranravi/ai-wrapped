@@ -43,107 +43,49 @@
 <link rel="stylesheet" href="assets/ui/base.css">
 <script>document.documentElement.classList.add('m-enter');setTimeout(()=>document.documentElement.classList.add('m-enter-done'),700)</script>
 <script src="assets/backgrounds/backgrounds.js"></script>
-<script>document.documentElement.classList.add('mo-js');setTimeout(()=>document.documentElement.classList.add('mo-safe'),2500)</script>
-<link rel="modulepreload" href="assets/moments/moments.js">
-<link rel="modulepreload" href="assets/moments/lib.js">
-<link rel="modulepreload" href="assets/moments/word-highlight/moment.js">
 <!-- page CSS: only what sits inside a visual -->
 <style>
-  /* hero window: the card list of a finished export (the demo window's look, on the kit's UI tokens) */
-  .d-win { background: var(--u-bg); color: var(--u-ink); border-radius: 12px; overflow: hidden; font: 400 14px/1.4 var(--font-text); box-shadow: 0 0 0 1px var(--u-border), 0 24px 60px -28px rgb(0 0 0 / .45); text-align: left; }
-  .d-win__bar { display: flex; align-items: center; gap: 10px; height: 40px; padding: 0 14px; border-bottom: 1px solid var(--u-line); font-size: 13px; color: var(--u-muted); }
-  .d-win__dots { display: flex; gap: 6px; } .d-win__dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--u-fill-3); }
-  .d-win__body { display: grid; grid-template-columns: 150px 1fr; min-height: 420px; }
-  .d-side { padding: 14px 10px; border-right: 1px solid var(--u-line); display: grid; align-content: start; gap: 2px; font-size: 13px; color: var(--u-muted); }
-  .d-side > span { display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 8px; border-radius: 7px; }
-  .d-side > span.is-on { background: var(--u-fill-2); color: var(--u-ink); font-weight: 500; }
-  .d-side > span i { width: 14px; height: 14px; border-radius: 4px; background: currentColor; opacity: .3; flex: none; }
-  .d-side .d-side__label { height: 26px; margin-top: 8px; }
-  .d-main { padding: 16px 18px; display: grid; align-content: start; gap: 12px; min-width: 0; padding-right: var(--ly-cut-room, 48px); }
-  .d-main__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .d-main__head h4 { font: 600 16px/1.2 var(--font-text); margin: 0; color: inherit; }
-  .d-btn { display: inline-flex; align-items: center; height: 28px; padding: 0 10px; border-radius: 7px; background: var(--u-ink); color: var(--u-bg); font-size: 13px; font-weight: 500; }
-  .d-tabs { display: flex; gap: 4px; font-size: 13px; } .d-tabs span { padding: 4px 10px; border-radius: 99px; color: var(--u-muted); } .d-tabs span.is-on { background: var(--u-fill-2); color: var(--u-ink); font-weight: 500; }
-  .d-rows { display: grid; border-top: 1px solid var(--u-line); }
-  .d-row { display: grid; grid-template-columns: 28px minmax(0, 1fr) 72px 70px; align-items: center; gap: 12px; padding: 9px 2px; border-bottom: 1px solid var(--u-line); font-size: 13px; }
-  .d-thumb { width: 28px; height: 40px; border-radius: 5px; }
-  .d-row b { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .d-row small { color: var(--u-muted); font-size: 13px; }
-  .d-row .num { text-align: right; font-variant-numeric: tabular-nums; }
-  .d-chip { justify-self: end; display: inline-flex; align-items: center; gap: 5px; height: 22px; padding: 0 8px; border-radius: 99px; font-size: 13px; font-weight: 500; background: #e7f4ec; color: #17673f; white-space: nowrap; }
-  .d-chip::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
-  .d-card { background: var(--u-bg); color: var(--u-ink); border-radius: 12px; padding: 14px 16px; font: 400 14px/1.4 var(--font-text); text-align: left; box-shadow: 0 0 0 1px var(--u-border), 0 18px 44px -20px rgb(0 0 0 / .45); }
-  .d-card h5 { margin: 0 0 4px; font: 600 14px/1.3 var(--font-text); }
-  .d-card__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+  /* the upload box on the hero's lit ground: the product itself, the export steps under it */
   .hero__art { background:
       radial-gradient(70% 60% at 18% 12%, color-mix(in oklab, var(--ground-surface) 80%, white), transparent 70%),
       radial-gradient(60% 50% at 90% 100%, color-mix(in oklab, var(--ground-bg) 80%, var(--ground-accent)), transparent 70%),
       var(--ground-bg); }
-  .hero__art > .ly-piece--note { left: var(--s-6); bottom: var(--s-6); width: 300px; z-index: 2; }
-  @media (max-width: 1023px) { .hero__art > .ly-piece--note { left: var(--s-4); bottom: var(--s-4); width: 270px; } }
-  .hero__proof { font-size: var(--t-small); color: var(--muted); }
-  .d-note__line { display: flex; align-items: center; gap: 10px; padding: 7px 0; font-size: 13px; border-top: 1px solid var(--u-line); }
-  .d-note__line:first-of-type { border-top: 0; }
-  .d-note__line i { width: 18px; height: 18px; border-radius: 50%; flex: none; display: grid; place-items: center; background: #e7f4ec; color: #17673f; font-style: normal; font-size: 12px; font-weight: 700; }
-  @media (max-width: 639px) { .d-win__body { grid-template-columns: 1fr; } .d-side { display: none; } .d-row { grid-template-columns: 28px minmax(0, 1fr) 70px; } .d-row .num { display: none; } }
-
-  /* app-frame: the drop zone beside the story viewer (sections-library app-frame) */
-  .app.ui { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); margin-top: var(--s-7); background: var(--u-bg); border: 1px solid var(--u-border); border-radius: var(--u-r); box-shadow: var(--u-shadow); }
-  .app > .app__pane { position: relative; min-width: 0; min-height: 0; overflow: hidden; }
-  .app > .app__pane + .app__pane { border-left: 1px solid var(--u-line); }
-  .drop { height: 100%; display: grid; align-content: center; justify-items: center; gap: var(--s-4); padding: var(--s-7) var(--s-6); text-align: center; color: var(--u-ink);
-          border: 2px dashed var(--u-line-2); border-radius: calc(var(--u-r) - 4px); margin: var(--s-4); height: calc(100% - 2 * var(--s-4)); transition: background-color .2s, border-color .2s; }
+  .upload { --fx-bg: #fbfbfa; --fx-ink: #16181a; --fx-muted: #5d6268; --fx-accent: #7a5d48; --fx-accent-ink: #ffffff;
+            position: absolute; inset: var(--s-7); display: grid; grid-template-rows: minmax(0, 1fr) auto; overflow: hidden;
+            background: var(--u-bg); color: var(--u-ink); border-radius: 14px; box-shadow: 0 0 0 1px var(--u-border), 0 24px 60px -28px rgb(0 0 0 / .45); }
+  .drop { display: grid; align-content: center; justify-items: center; gap: var(--s-4); margin: var(--s-4); padding: var(--s-6) var(--s-5); text-align: center;
+          border: 2px dashed var(--u-line-2); border-radius: 10px; transition: background-color .2s, border-color .2s; }
   .drop.over { border-color: var(--u-accent); background: var(--u-tint); }
-  .drop h3 { margin: 0; font: 500 22px/1.25 var(--font-text); }
-  .drop p { margin: 0; color: var(--u-ink); font-size: 15px; max-width: 34ch; }
+  .drop .drop__title { margin: 0; font: 500 24px/1.25 var(--font-text); letter-spacing: -0.01em; max-width: none; }
+  .drop p { margin: 0; font-size: 15px; max-width: 36ch; }
   .drop .btn-row { justify-content: center; }
   .drop input { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
-  .drop label.btn { cursor: pointer; }
-  .drop label.btn:focus-within { outline: 2px solid var(--u-accent); outline-offset: 2px; }
   .drop__status { min-height: 22px; font-size: 14px; font-weight: 500; color: var(--u-accent-text); }
   .drop__status.err { color: #c2412d; }
-  .viewer-mock { height: 100%; display: grid; place-items: center; background: var(--u-fill); padding: var(--s-6); }
-  .viewer-mock__phone { display: grid; gap: 10px; height: 100%; max-height: 520px; aspect-ratio: 9 / 17.4; }
-  .viewer-mock__bars { display: flex; gap: 4px; } .viewer-mock__bars i { flex: 1; height: 3px; border-radius: 2px; background: var(--u-fill-3); } .viewer-mock__bars i.on { background: var(--u-ink); }
-  .viewer-mock canvas { width: 100%; height: auto; aspect-ratio: 9 / 16; border-radius: 14px; display: block; }
-  @media (max-width: 1023px) {
-    .app.ui { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
-    .app > .app__pane + .app__pane { border-left: 0; border-top: 1px solid var(--u-line); }
-  }
+  .howto { border-top: 1px solid var(--u-line); padding: var(--s-5) var(--s-5) var(--s-5); display: grid; gap: var(--s-3); }
+  .howto__head { display: flex; align-items: center; justify-content: space-between; gap: var(--s-3); flex-wrap: wrap; }
+  .howto__head .howto__title { margin: 0; font: 500 16px/1.3 var(--font-text); }
+  .howto .tabs .tab { color: #5d6268; background: transparent; border-color: rgb(0 0 0 / .14); }
+  .howto .tabs .tab[aria-selected="true"] { background: #16181a; color: #ffffff; border-color: #16181a; }
+  .howto .tabs .m-tab-ind { background: #16181a; }
+  .howto ol { margin: 0; padding-left: 1.3em; display: grid; gap: 4px; font-size: 14px; line-height: 1.45; }
+  .hero__features { list-style: none; padding: 0; margin: var(--s-6) 0 0; display: grid; gap: var(--s-3); }
+  .hero__features li { display: flex; gap: var(--s-3); align-items: baseline; }
+  .hero__features li::before { content: ""; flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--accent); transform: translateY(-2px); }
+  .hero__proof { font-size: var(--t-small); color: var(--ink); margin-top: var(--s-5); }
+  .hero__proof a { color: inherit; }
+  @media (min-width: 1024px) and (max-width: 1279px) { .upload { inset: var(--s-5); } }
+  @media (min-width: 640px) and (max-width: 1023px) { .hero__art { flex: none; height: auto; } .upload { position: relative; inset: auto; margin: var(--s-5); } .drop { padding: var(--s-5); } .hero__features { display: none; } }
   @media (max-width: 639px) {
-    #make .app.ui { grid-template-rows: auto 190px; height: auto; flex: none; margin-top: var(--s-5); }
-    #make .wrap > .grid .link { display: none; }
-    #make .app > .app__pane--list { overflow: visible; }
-    .drop { height: auto; }
-    .app > .app__pane--open { height: 190px; }
-    .viewer-mock { padding: var(--s-4); }
-    .viewer-mock__phone { max-height: 166px; }
-    .drop { padding: var(--s-4); margin: var(--s-3); gap: var(--s-3); }
-    .drop > p:not(.drop__status) { display: none; }
+    .upload { position: relative; inset: auto; margin: var(--s-3); }
+    .hero__art { height: auto; }
+    .hero__features, .hero__lead { display: none; }
+    .drop { padding: var(--s-4); gap: var(--s-3); margin: var(--s-3); }
+    .drop p:not(.drop__status, .drop__title) { display: none; }
+    .howto { padding: var(--s-4); }
+    .howto li:nth-child(3) { display: none; }
+    .drop__status { min-height: 0; }
   }
-
-  /* the cards explorer: a ruled list beside one card drawn at full size */
-  .deck__rows li { cursor: default; }
-  .deck__rows li.is-on .rows__name { color: var(--accent); }
-  .deck__frame, .zip-frame { height: 600px; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); place-items: center; }
-  .deck__frame::before, .zip-frame::before { content: none; }
-  .deck__frame canvas { height: 520px; width: auto; aspect-ratio: 9 / 16; border-radius: 16px; display: block; box-shadow: 0 24px 60px -30px rgb(0 0 0 / .5); }
-  #export .zip-frame > .ui-panel { width: min(460px, calc(100% - 2 * var(--s-6))); max-width: none; display: block; }
-  .zip li { padding: 12px 0; }
-  @media (min-width: 640px) and (max-width: 1023px) { #cards { --h: 2; } .deck__frame, .zip-frame { height: 560px; } }
-  @media (max-width: 639px) { .deck__rows { display: grid; grid-template-columns: 1fr 1fr; column-gap: 12px; } .deck__rows .rows__value { display: none; } .deck__rows li { min-height: 0; padding-block: 10px; } .deck__frame { height: 380px; } .zip-frame { height: auto; padding: var(--s-5) 0; } .deck__frame canvas { height: 330px; } }
-  @media (max-width: 359px) { header.nav .nav__bar > .nav__actions { display: none; } #export, #cards { --hm: 2; } }
-
-  /* the export screens: what is inside each ZIP */
-  .zip { font: 400 14px/1.5 var(--font-mono); color: var(--u-ink); padding: var(--s-5) var(--s-6); }
-  .zip li { display: flex; justify-content: space-between; gap: var(--s-4); padding: 8px 0; border-bottom: 1px solid var(--u-line); }
-  .zip li span:last-child { color: var(--u-muted); }
-  .zip li.is-read span:first-child { color: var(--u-accent-text); font-weight: 500; }
-  .zip__head { font: 500 13px/1 var(--font-text); color: var(--u-muted); padding: var(--s-5) var(--s-6) 0; }
-  .steps-list { list-style: none; counter-reset: s; padding: 0; margin: var(--s-5) 0 0; display: grid; gap: var(--s-3); }
-  .steps-list li { counter-increment: s; position: relative; padding-left: 44px; min-height: 32px; }
-  .steps-list li::before { content: counter(s); position: absolute; left: 0; top: -3px; width: 30px; height: 30px; border-radius: 999px; border: 1px solid var(--line-strong); display: grid; place-items: center; font-size: 13px; font-variant-numeric: tabular-nums; }
-  .export__note { margin-top: var(--s-5); color: var(--muted); }
 
   /* the story viewer: a modal dialog over the page once the cards are ready */
   #viewer { border: 0; padding: 0; margin: 0; width: 100vw; height: 100dvh; max-width: none; max-height: none; background: #000; color: #fff; }
@@ -162,25 +104,16 @@
 </head>
 <body>
 <!-- type: software (site-kind software)
-     deal: hero collage, nav nav-centre, close close-type, footer footer-dark, rhythm space, buttons pill, mark dots,
-           ground sage, palette lunar-grey-bronze, type host, radius round
-     moments: word-highlight in #private (the one statement: why the export never leaves the tab) -->
+     deal: hero collage (its frame now holds the upload box), nav nav-centre, buttons pill, mark dots, ground sage,
+           palette lunar-grey-bronze, type host, radius round
+     the owner asked for one screen: the hero alone, no other sections and no footer -->
 <header class="nav nav--centre">
   <div class="wrap nav__bar">
     <a class="skip-link" href="#top">Skip to content</a>
     <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>AI Wrapped</a>
-    <nav class="nav__links" aria-label="Main">
-      <div class="nav__item"><a class="nav__link" href="#make">Make</a></div>
-      <div class="nav__item"><a class="nav__link" href="#cards">Cards</a></div>
-      <div class="nav__item"><a class="nav__link" href="#export">Export</a></div>
-      <div class="nav__item"><a class="nav__link" href="#faq">Questions</a></div>
-    </nav>
     <div class="nav__actions">
-      <a class="btn btn--primary" href="#make">Make my cards</a>
+      <a class="nav__link" href="https://github.com/Gunasekaranravi/ai-wrapped">Source on GitHub</a>
     </div>
-    <button class="nav__toggle" type="button" aria-expanded="false" aria-label="Menu">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M2 5h14M2 13h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
-    </button>
   </div>
 </header>
 
@@ -189,177 +122,55 @@
     <div class="wrap"><div class="hero-text grid hero__grid">
       <div class="hero__text span-5">
         <h1 id="hero-h">Year-in-review cards for Claude and ChatGPT</h1>
-        <p class="hero__lead">Drop the export Claude or ChatGPT emails you. AI Wrapped counts this year's prompts, chats and late nights and draws up to 17 story cards at 1080&nbsp;×&nbsp;1920.</p>
-        <div class="btn-row"><a class="btn btn--primary" href="#make">Make my cards<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a><a class="btn btn--secondary" href="#export">Get my export</a></div>
-        <p class="hero__proof">Runs in your browser. Your chats are never uploaded.</p>
+        <p class="hero__lead">Drop the export Claude or ChatGPT emails you and get up to 17 story cards about your <span class="yr">2026</span>, as 1080&nbsp;×&nbsp;1920 PNGs.</p>
+        <ul class="hero__features">
+          <li>Prompts sent, chats and words typed</li>
+          <li>Peak hour, busiest day and night owl score</li>
+          <li>Top topics, longest chat and favourite words</li>
+          <li>Your AI personality and the models you used</li>
+        </ul>
+        <p class="hero__proof">Runs in your browser; nothing is uploaded. Not affiliated with Anthropic or OpenAI.</p>
       </div>
-      <div class="hero__art span-6 start-7" role="img" aria-label="AI Wrapped's card list after reading a ChatGPT export: prompts, chats, peak hour and top topic, each card ready to download">
-        <div class="ui ly-piece ly-piece--main d-win" aria-hidden="true">
-          <div class="d-win__bar"><span class="d-win__dots"><i></i><i></i><i></i></span><span>AI Wrapped · chatgpt-export.zip</span></div>
-          <div class="d-win__body">
-            <div class="d-side">
-              <span class="is-on"><i></i>Cards</span><span><i></i>Numbers</span><span><i></i>Habits</span><span><i></i>Topics</span><span><i></i>Words</span>
-              <span class="d-side__label">Exports</span><span><i></i>ChatGPT</span><span><i></i>Claude</span>
+      <div class="hero__art span-6 start-7">
+        <div class="upload ui">
+          <div class="drop" id="drop">
+            <p class="drop__title">Drop your export here</p>
+            <p>The ZIP from the email, the unzipped folder or the conversations files. Got both apps? Drop both.</p>
+            <div class="btn-row">
+              <button class="btn btn--primary" type="button" id="pick-files">Choose ZIP files</button>
+              <button class="btn btn--secondary" type="button" id="pick-folder">Choose a folder</button>
+              <input id="files" type="file" accept=".zip,.json" multiple tabindex="-1" aria-hidden="true">
+              <input id="folder" type="file" webkitdirectory multiple tabindex="-1" aria-hidden="true">
             </div>
-            <div class="d-main">
-              <div class="d-main__head"><h4>Your <span class="yr">2026</span> on ChatGPT</h4><span class="d-btn">Download all</span></div>
-              <div class="d-tabs"><span class="is-on">All 17</span><span>Numbers 8</span><span>You 9</span></div>
-              <div class="d-rows">
-                <div class="d-row"><span class="d-thumb" style="background:#7b14c9"></span><div><b>Prompts sent</b><small>Card 2</small></div><span class="num">2,523</span><span class="d-chip">Ready</span></div>
-                <div class="d-row"><span class="d-thumb" style="background:#00ff6a"></span><div><b>Chats</b><small>Card 3</small></div><span class="num">713</span><span class="d-chip">Ready</span></div>
-                <div class="d-row"><span class="d-thumb" style="background:#ff5e00"></span><div><b>Peak hour</b><small>Card 7</small></div><span class="num">11 PM</span><span class="d-chip">Ready</span></div>
-                <div class="d-row"><span class="d-thumb" style="background:#1e0a3c"></span><div><b>Night owl score</b><small>Card 8</small></div><span class="num">34%</span><span class="d-chip">Ready</span></div>
-                <div class="d-row"><span class="d-thumb" style="background:#ff5500"></span><div><b>Top topic</b><small>Card 10</small></div><span class="num">Code</span><span class="d-chip">Ready</span></div>
-                <div class="d-row"><span class="d-thumb" style="background:#0e7490"></span><div><b>Longest chat</b><small>Card 11</small></div><span class="num">212</span><span class="d-chip">Ready</span></div>
-                <div class="d-row"><span class="d-thumb" style="background:#fde047"></span><div><b>Favourite words</b><small>Card 15</small></div><span class="num">10</span><span class="d-chip">Ready</span></div>
+            <p class="drop__status" id="status" role="status"></p>
+          </div>
+          <div class="howto">
+            <div class="howto__head">
+              <p class="howto__title">No export yet?</p>
+              <div class="tabs" role="tablist" aria-label="App">
+                <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="t-claude">Claude</button>
+                <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="t-chatgpt">ChatGPT</button>
               </div>
             </div>
+            <div role="tabpanel" id="t-claude">
+              <ol>
+                <li>On claude.ai or the desktop app: <b>Settings → Privacy → Export data</b>.</li>
+                <li>Open the email link within 24 hours and download the ZIP.</li>
+                <li>Drop it above. Team plans: the owner must allow exports.</li>
+              </ol>
+            </div>
+            <div role="tabpanel" id="t-chatgpt" hidden>
+              <ol>
+                <li><b>Settings → Data controls → Export data</b>, then confirm.</li>
+                <li>The email can take a day. Download within 24 hours.</li>
+                <li>Drop the ZIP above, or the unzipped folder.</li>
+              </ol>
+            </div>
           </div>
-        </div>
-        <div class="ui ly-piece ly-piece--note d-card" aria-hidden="true" data-ly-steps="700">
-          <div class="d-card__row"><h5>Reading chatgpt-export.zip</h5><span class="d-chip" data-step data-step-at="4">Done</span></div>
-          <div class="d-note__line" data-step><i>✓</i><span>24 conversation files found</span></div>
-          <div class="d-note__line" data-step><i>✓</i><span>713 chats from <span class="yr">2026</span> kept</span></div>
-          <div class="d-note__line" data-step><i>✓</i><span>17 cards drawn</span></div>
         </div>
       </div>
     </div></div>
   </section>
-
-  <section class="section" id="make" aria-labelledby="make-h">
-    <div class="wrap">
-      <div class="grid">
-        <h2 id="make-h" class="span-5">Drop your export, get your cards</h2>
-        <div class="span-6 start-7 stack-4">
-          <p>Pick the ZIP from the email, the unzipped folder or the conversations files. AI Wrapped keeps <span class="yr">2026</span> only and opens your cards. Use both apps? Drop both ZIPs together.</p>
-          <a class="link" href="#export">How to get your export</a>
-        </div>
-      </div>
-      <div class="ui app fill" data-ui-pause-host>
-        <div class="app__pane app__pane--list">
-          <div class="drop" id="drop">
-            <h3>Drop your export here</h3>
-            <p>Claude exports and ChatGPT exports, including the new split format with conversations-000.json and up.</p>
-            <div class="btn-row">
-              <label class="btn btn--primary">Choose ZIP files<input id="files" type="file" accept=".zip,.json" multiple></label>
-              <label class="btn btn--secondary">Choose a folder<input id="folder" type="file" webkitdirectory multiple></label>
-            </div>
-            <p class="drop__status" id="status" role="status"></p>
-          </div>
-        </div>
-        <div class="app__pane app__pane--open" role="img" aria-label="The story viewer showing one of your cards">
-          <div class="viewer-mock">
-            <div class="viewer-mock__phone">
-              <div class="viewer-mock__bars"><i class="on"></i><i class="on"></i><i class="on"></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
-              <canvas id="mock-card" width="1080" height="1920"></canvas>
-            </div>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section statement" id="private" data-moment="word-highlight" aria-label="Privacy">
-    <div class="wrap">
-      <p class="t-label">Privacy</p>
-      <p class="mo-wh__text">A year of questions is personal, so your export <strong>never leaves this tab.</strong> The page unzips it in your browser, counts this year's chats and draws every card on a canvas. Nothing is uploaded or stored.</p>
-    </div>
-  </section>
-
-  <section class="section" id="cards" aria-labelledby="cards-h">
-    <div class="wrap">
-      <div class="grid grid--top fill">
-        <div class="span-5">
-          <div class="section-head"><h2 id="cards-h">What the cards count</h2></div>
-          <ul class="rows deck__rows" id="deck-rows">
-            <li data-card="1" tabindex="0"><span class="rows__name">Prompts and chats</span><span class="rows__value">Cards 2 and 3</span></li>
-            <li data-card="3" tabindex="0"><span class="rows__name">Busiest weekday and date</span><span class="rows__value">Cards 5 and 6</span></li>
-            <li data-card="5" tabindex="0"><span class="rows__name">Peak hour</span><span class="rows__value">Card 7</span></li>
-            <li data-card="6" tabindex="0"><span class="rows__name">Night owl score</span><span class="rows__value">Card 8</span></li>
-            <li data-card="8" tabindex="0"><span class="rows__name">Top topics</span><span class="rows__value">Card 10</span></li>
-            <li data-card="9" tabindex="0"><span class="rows__name">Longest chat</span><span class="rows__value">Card 11</span></li>
-            <li data-card="13" tabindex="0"><span class="rows__name">Favourite words</span><span class="rows__value">Card 15</span></li>
-            <li data-card="14" tabindex="0"><span class="rows__name">AI personality</span><span class="rows__value">Card 16</span></li>
-          </ul>
-        </div>
-        <div class="frame frame--lit deck__frame span-6 start-7" role="img" aria-label="A story card drawn from sample chats; it changes to the row you point at">
-          <canvas id="deck-card" width="1080" height="1920"></canvas>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="export" aria-labelledby="export-h">
-    <div class="wrap">
-      <div class="grid grid--top fill">
-        <div class="span-5">
-          <div class="section-head"><h2 id="export-h">Get your export from Claude or ChatGPT</h2></div>
-          <div class="tabs" role="tablist" aria-label="App">
-            <button class="tab" role="tab" type="button" aria-selected="true" aria-controls="t-claude s-claude">Claude</button>
-            <button class="tab" role="tab" type="button" aria-selected="false" aria-controls="t-chatgpt s-chatgpt">ChatGPT</button>
-          </div>
-          <div role="tabpanel" id="t-claude">
-            <ol class="steps-list">
-              <li>On claude.ai or the desktop app, open <b>Settings → Privacy</b>. The phone apps can't export.</li>
-              <li>Click <b>Export data</b>. A link arrives by email.</li>
-              <li>Download within 24 hours, then drop the ZIP here.</li>
-            </ol>
-            <p class="export__note t-small">On Team or Enterprise, the owner must allow members to export.</p>
-          </div>
-          <div role="tabpanel" id="t-chatgpt" hidden>
-            <ol class="steps-list">
-              <li>Open <b>Settings → Data controls</b> on the web or in the app.</li>
-              <li>Tap <b>Export</b>, then <b>Confirm export</b>. The email can take a day or more.</li>
-              <li>Download within 24 hours, then drop the ZIP here.</li>
-            </ol>
-            <p class="export__note t-small">Business and Enterprise workspaces can't export on their own.</p>
-          </div>
-        </div>
-        <div class="frame frame--lit zip-frame span-6 start-7" role="img" aria-label="What is inside each export ZIP, and which files AI Wrapped reads">
-          <div class="ui ui-panel" id="s-claude" aria-hidden="true">
-            <p class="zip__head">claude-export.zip</p>
-            <ul class="zip">
-              <li class="is-read"><span>conversations.json</span><span>read</span></li>
-              <li><span>projects.json</span><span>skipped</span></li>
-              <li><span>users.json</span><span>skipped</span></li>
-              <li><span>memories.json</span><span>skipped</span></li>
-            </ul>
-          </div>
-          <div class="ui ui-panel" id="s-chatgpt" aria-hidden="true" hidden>
-            <p class="zip__head">chatgpt-export.zip</p>
-            <ul class="zip">
-              <li class="is-read"><span>conversations-000.json</span><span>read</span></li>
-              <li class="is-read"><span>conversations-001.json</span><span>read</span></li>
-              <li class="is-read"><span>… conversations-023.json</span><span>read</span></li>
-              <li><span>user.json</span><span>skipped</span></li>
-              <li><span>library_files.json</span><span>skipped</span></li>
-              <li><span>1,500 attachment files</span><span>skipped</span></li>
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <section class="section" id="faq" aria-labelledby="faq-h">
-    <div class="wrap">
-      <div class="grid grid--top">
-        <div class="span-5 stack-4">
-          <h2 id="faq-h">Questions</h2>
-          <p class="muted">The code is open on GitHub.</p>
-          <a class="link" href="https://github.com/Gunasekaranravi/ai-wrapped">Read the source</a>
-        </div>
-        <div class="faq span-6 start-7">
-          <div class="faq__item"><h3>Is my export uploaded anywhere?</h3><p>No. The page reads the file in your browser. Only an anonymous page view is counted, with no cookies.</p></div>
-          <div class="faq__item"><h3>Which year do the cards cover?</h3><p>The current calendar year, from 1 January. In 2027 you get 2027.</p></div>
-          <div class="faq__item"><h3>Can I mix Claude and ChatGPT?</h3><p>Yes. Drop both ZIPs at once and the cards count them together.</p></div>
-          <div class="faq__item"><h3>Why is there no models card for Claude?</h3><p>Claude exports don't say which model answered, so that card is left out.</p></div>
-          <div class="faq__item"><h3>How exact are topics and personality?</h3><p>They are keyword guesses. Prompts, chats, hours and dates are exact counts.</p></div>
-        </div>
-      </div>
-    </div>
-  </section>
-
   <dialog id="viewer" aria-label="Your cards">
     <div class="bars" id="bars"></div>
     <div class="stage-v">
@@ -375,33 +186,6 @@
     </div>
   </dialog>
 </main>
-
-<footer class="footer closing footer--dark ground-inverse" id="contact" aria-labelledby="close-h">
-  <div class="wrap">
-    <div class="closing__cta close--type">
-      <div class="section-head">
-        <h2 id="close-h">Your year in AI, in 17 cards</h2>
-        <p>Free, no sign-up. Export, drop, download.</p>
-      </div>
-      <a class="btn btn--primary btn--xl btn--wide" href="#make">Make my cards<svg class="m-arrow" viewBox="0 0 12 12" aria-hidden="true"><path class="m-arrow__stem" d="M1 6h8"/><path class="m-arrow__head" d="M4.5 2.5 8 6l-3.5 3.5"/></svg></a>
-    </div>
-    <div class="closing__links">
-      <div class="grid">
-        <div class="span-4 stack-4">
-          <a class="nav__logo" href="#top"><span class="mark" data-mark="dots" aria-hidden="true"></span>AI Wrapped</a>
-          <p class="footer__lede">Story cards from your Claude and ChatGPT exports, made in your browser.</p>
-        </div>
-        <div class="span-2 footer__col"><h3>Make</h3><ul><li><a href="#make">Drop an export</a></li><li><a href="#cards">The cards</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Export</h3><ul><li><a href="#export">From Claude</a></li><li><a href="#export">From ChatGPT</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Privacy</h3><ul><li><a href="#private">Nothing uploaded</a></li><li><a href="#faq">Questions</a></li></ul></div>
-        <div class="span-2 footer__col"><h3>Code</h3><ul><li><a href="https://github.com/Gunasekaranravi/ai-wrapped">GitHub</a></li><li><a href="https://github.com/Gunasekaranravi/ai-wrapped/issues">Report a bug</a></li></ul></div>
-      </div>
-      <div class="footer__legal">
-        <span>&copy; <span class="yr">2026</span> AI Wrapped. Not affiliated with Anthropic or OpenAI.</span>
-      </div>
-    </div>
-  </div>
-</footer>
 
 <script type="module" src="assets/system.js"></script>
 <script type="module" src="assets/motion/motion.js"></script>
@@ -900,6 +684,8 @@ function run() {
 }
 window.handleFiles = handleFiles;
 document.querySelectorAll(".yr").forEach(el => el.textContent = YEAR);
+document.getElementById("pick-files").onclick = () => document.getElementById("files").click();
+document.getElementById("pick-folder").onclick = () => document.getElementById("folder").click();
 document.getElementById("files").onchange = e => handleFiles(e.target.files);
 document.getElementById("folder").onchange = e => handleFiles(e.target.files);
 
@@ -921,35 +707,6 @@ drop.addEventListener("drop", async e => {
   for (const en of entries) await walk(en, "");
   handleFiles(out);
 });
-
-/* ---------------- Sample cards on the page (made-up chats, drawn by the same code) ---------------- */
-function sampleData() {
-  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  const asks = ["fix this python function that throws an error", "write a short email to my landlord about the heating",
-    "explain how compound interest works with an example", "plan a three day trip to Kyoto on a budget",
-    "debug my react component, the state does not update", "summarise this research paper about sleep",
-    "draw an image of a fox in watercolor style", "help me write a story about a lighthouse keeper",
-    "what is the difference between sql joins", "make a workout plan for beginners", "write a caption for my instagram post",
-    "analyze this spreadsheet data and find trends", "translate this paragraph to spanish", "review my cover letter for a design job"];
-  const from = new Date(YEAR, 0, 1).getTime() / 1000, span = Math.max(86400 * 30, Date.now() / 1000 - from);
-  const conversations = [];
-  for (let c = 0; c < 140; c++) {
-    const ask = asks[Math.floor(rnd() * asks.length)], n = 1 + Math.floor(rnd() * rnd() * 18);
-    let t = from + rnd() * span; const d = new Date(t * 1000);
-    const hour = rnd() < .35 ? 22 + Math.floor(rnd() * 4) : 9 + Math.floor(rnd() * 12); d.setHours(hour % 24, Math.floor(rnd() * 60)); t = d.getTime() / 1000;
-    const messages = [];
-    for (let i = 0; i < n; i++) { messages.push({ role: "user", content: (i ? "and also " : "") + ask, timestamp: t + i * 120 }); messages.push({ role: "assistant", content: "ok", timestamp: t + i * 120 + 30 }); }
-    conversations.push({ id: "s" + c, title: ask[0].toUpperCase() + ask.slice(1), messages });
-  }
-  return { conversations, models: new Map(), files: 1, sources: ["Claude"] };
-}
-const sampleCards = buildCards(analyze(sampleData()));
-function drawInto(el, i) { const c = el.getContext("2d"); c.clearRect(0, 0, W, H); sampleCards[i](c); }
-drawInto(document.getElementById("mock-card"), 3);
-const deck = document.getElementById("deck-card"), rows = [...document.querySelectorAll("#deck-rows li")];
-function pick(li) { rows.forEach(r => r.classList.toggle("is-on", r === li)); drawInto(deck, +li.dataset.card); }
-rows.forEach(li => { li.addEventListener("pointerenter", () => pick(li)); li.addEventListener("focus", () => pick(li)); li.addEventListener("click", () => pick(li)); });
-pick(rows[0]);
 </script>
 </body>
 </html>
