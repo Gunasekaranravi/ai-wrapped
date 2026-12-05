@@ -2,7 +2,7 @@
 
 Your year with **Claude** or **ChatGPT** as Spotify Wrapped-style story cards. 🔒 Everything runs in your browser: your chats are never uploaded.
 
-**Live:** https://gunasekaranravi.github.io/ai-wrapped/ (moving to Vercel)
+**Live:** https://ai-wrapped-wheat.vercel.app/
 
 ## How to use
 
