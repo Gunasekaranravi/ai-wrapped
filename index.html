@@ -48,8 +48,9 @@
 
   /* the masthead: the big word, with a sticker in place of the O */
   .mast { padding-top: clamp(24px, 6vw, 72px); }
-  .mast__meta { display: flex; justify-content: space-between; font: 800 clamp(12px, 1.5vw, 20px)/1 var(--display); font-stretch: 115%; text-transform: uppercase; margin-bottom: 6px; padding-inline: .3%; }
-  h1.mast__word { margin: 0; font: 900 clamp(54px, 15.4vw, 214px)/.86 var(--display); font-stretch: 125%; letter-spacing: -0.035em; text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
+  .mast__head { width: fit-content; margin-inline: auto; }
+  .mast__meta { display: flex; justify-content: space-between; font: 800 clamp(11px, 1vw, 14px)/1 var(--display); font-stretch: 115%; text-transform: uppercase; margin-bottom: 8px; padding-inline: .3%; }
+  h1.mast__word { margin: 0; font: 900 clamp(44px, 7.7vw, 107px)/.86 var(--display); font-stretch: 125%; letter-spacing: -0.035em; text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
   .mast__word .sticker { display: inline-grid; place-items: center; width: .82em; height: .82em; margin: 0 .02em; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 1em; transform: rotate(-8deg); }
   .mast__word .sticker svg { width: 58%; height: 58%; }
   .mast__note { display: flex; justify-content: center; align-items: flex-start; gap: 6px; margin-top: 10px; padding-left: 18%; }
@@ -152,13 +153,14 @@
 <a class="skip" href="#upload">Skip to the upload</a>
 <header class="top wrap">
   <span>AI Wrapped</span>
-  <a href="https://github.com/Gunasekaranravi/ai-wrapped">Source on GitHub</a>
 </header>
 
 <main>
   <section class="mast wrap" aria-labelledby="h1">
+    <div class="mast__head">
     <div class="mast__meta" aria-hidden="true"><span>Claude / ChatGPT</span><span class="yr">2026</span></div>
     <h1 class="mast__word" id="h1"><span class="sr">AI Wrapped: year-in-review cards for Claude and ChatGPT</span><span aria-hidden="true">WRAPPED</span></h1>
+    </div>
     <div class="mast__note" aria-hidden="true">
       <svg viewBox="0 0 34 46" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M28 42C12 40 6 28 10 6"/><path d="M4 12l6-7 6 7"/></svg>
       <span>your year in chats, as story cards</span>
