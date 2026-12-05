@@ -47,20 +47,21 @@
   .top a { text-decoration: none; border-bottom: 2px solid var(--ink); padding-bottom: 2px; }
 
   /* the masthead: the big word, with a sticker in place of the O */
-  .mast { padding-top: clamp(24px, 6vw, 72px); }
+  .mast { padding-top: clamp(24px, 5vw, 64px); padding-bottom: clamp(60px, 8vw, 110px); display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(300px, 1fr); gap: clamp(28px, 5vw, 72px); align-items: center; }
+  .mast__left { min-width: 0; }
   .mast__head { width: fit-content; margin-inline: auto; }
   .mast__meta { display: flex; justify-content: space-between; font: 800 clamp(11px, 1vw, 14px)/1 var(--display); font-stretch: 115%; text-transform: uppercase; margin-bottom: 8px; padding-inline: .3%; }
-  h1.mast__word { margin: 0; font: 900 clamp(44px, 7.7vw, 107px)/.86 var(--display); font-stretch: 125%; letter-spacing: -0.035em; text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
+  h1.mast__word { margin: 0; font: 900 clamp(40px, 6.6vw, 96px)/.86 var(--display); font-stretch: 125%; letter-spacing: -0.035em; text-transform: uppercase; white-space: nowrap; display: flex; align-items: center; justify-content: center; }
   .mast__word .sticker { display: inline-grid; place-items: center; width: .82em; height: .82em; margin: 0 .02em; border-radius: 50%; background: var(--ink); color: var(--paper); font-size: 1em; transform: rotate(-8deg); }
   .mast__word .sticker svg { width: 58%; height: 58%; }
-  .mast__note { display: flex; justify-content: center; align-items: flex-start; gap: 6px; margin-top: 10px; padding-left: 18%; }
+  .mast__note { display: flex; justify-content: center; align-items: flex-start; gap: 6px; margin-top: 10px; padding-left: 10%; }
   .mast__note svg { width: 34px; height: 46px; flex: none; margin-top: -8px; }
   .mast__note span { font: 500 clamp(20px, 2.2vw, 28px)/1.1 var(--hand); transform: rotate(-4deg); margin-top: 14px; }
-  .glyphs { text-align: center; font-size: 30px; letter-spacing: 6px; margin: clamp(24px, 4vw, 48px) 0 clamp(36px, 6vw, 72px); }
+  .glyphs { text-align: center; font-size: 30px; letter-spacing: 6px; margin: clamp(20px, 3vw, 36px) 0 0; }
   .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
   /* three columns: the upload box, the words, the lists */
-  .cols { display: grid; grid-template-columns: 1.05fr 1.15fr .9fr; gap: clamp(24px, 4vw, 56px); align-items: start; padding-bottom: clamp(70px, 9vw, 120px); }
+  .cols { display: grid; grid-template-columns: 1.2fr 1fr; gap: clamp(24px, 4vw, 56px); align-items: start; padding-bottom: clamp(70px, 9vw, 120px); }
   h2, h3.h { margin: 0 0 12px; font: 900 clamp(30px, 4.4vw, 60px)/.9 var(--display); font-stretch: 125%; letter-spacing: -0.03em; text-transform: uppercase; }
   h3.h { font-size: clamp(20px, 2vw, 26px); letter-spacing: -0.01em; margin-top: 30px; }
   .lead { font-weight: 800; margin: 0 0 10px; }
@@ -121,8 +122,7 @@
   .foot { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; padding-block: 0 28px; font-size: 12.5px; color: var(--muted); }
 
   @media (max-width: 960px) {
-    .cols { grid-template-columns: 1fr 1fr; }
-    .cols > .select { grid-column: 1 / -1; }
+    .mast { grid-template-columns: 1fr; }
   }
   @media (max-width: 620px) {
     .cols { grid-template-columns: 1fr; }
@@ -157,6 +157,7 @@
 
 <main>
   <section class="mast wrap" aria-labelledby="h1">
+    <div class="mast__left">
     <div class="mast__head">
     <div class="mast__meta" aria-hidden="true"><span>Claude / ChatGPT</span><span class="yr">2026</span></div>
     <h1 class="mast__word" id="h1"><span class="sr">AI Wrapped: year-in-review cards for Claude and ChatGPT</span><span aria-hidden="true">WRAPPED</span></h1>
@@ -166,10 +167,8 @@
       <span>your year in chats, as story cards</span>
     </div>
     <p class="glyphs" aria-hidden="true">✷✦♣</p>
-  </section>
-
-  <section class="cols wrap" id="upload" aria-label="Upload your export">
-    <div class="select">
+    </div>
+    <div class="select" id="upload">
       <i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>
       <span class="select__tag" aria-hidden="true">your-export.zip</span>
       <div class="drop" id="drop">
@@ -184,7 +183,9 @@
         <p class="drop__status" id="status" role="status"></p>
       </div>
     </div>
+  </section>
 
+  <section class="cols wrap" aria-label="About AI Wrapped">
     <div>
       <h2>Hello</h2>
       <p class="lead">Year-in-review cards for Claude and ChatGPT.</p>
